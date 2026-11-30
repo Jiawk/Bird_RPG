@@ -1745,6 +1745,18 @@ function mergeGems(p, color, lv) {
   gemAdd(p, color, lv + 1, 1);
   return { ok:true, lv: lv + 1, cost };
 }
+/* 宝石转化：同级别换颜色，消耗金币 */
+function convertGem(p, fromColor, lv, toColor) {
+  if (fromColor === toColor) return { ok:false, msg:'颜色相同，不用转' };
+  if (!gemTake(p, fromColor, lv, 1)) return { ok:false, msg:'没有这颗宝石' };
+  const cost = DATA.gemConvertCost(lv);
+  if ((p.gold || 0) < cost) { gemAdd(p, fromColor, lv, 1); return { ok:false, msg:`金币不足（需 ${cost.toLocaleString()}）` }; }
+  p.gold -= cost;
+  if (typeof ensureGold === 'function') ensureGold(p);
+  gemAdd(p, toColor, lv, 1);
+  return { ok:true, cost };
+}
+
 /* 全部已镶嵌宝石的加成 */
 function gemBonus(p) {
   const out = { atk:0, spell:0, armor:0, crit:0, as:0, cdr:0, all:0, count:0 };

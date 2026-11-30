@@ -916,7 +916,10 @@ function handleCommand(act) {
     case 'holytownback': interactNPC({ kind:'holytownback' }); break;
     case 'quest': toggleModal('quest', '任务官 · 黄仁勋', questHtml); break;
     case 'craft': toggleModal('craft', '锻造台', craftHtml); break;
-    case 'gemmerge': toggleModal('gemmerge', '宝石合成', gemMergeHtml); break;
+    case 'gemmerge':
+      toggleModal('gemmerge', '宝石合成', gemMergeHtml);
+      setTimeout(() => { if (typeof drawGemFurnace === 'function') drawGemFurnace(); }, 30);
+      break;
     case 'gemsocket': toggleModal('gemsocket', '宝石镶嵌', gemSocketHtml); break;
     case 'warehouse':
       if (!isModalOpen('warehouse') && typeof Sfx !== 'undefined') Sfx.play('warehouse');
@@ -3641,44 +3644,162 @@ function soulHtml() {
 }
 
 
-/* ---------------- 宝石：合成 ---------------- */
+/* ---------------- 宝石：合成 / 转化 ---------------- */
 function gemMergeHtml() {
   const p = G.player;
   gemEnsure(p);
-  const rows = [];
+  const mode = G._gemMode === 'convert' ? 'convert' : 'merge';
+  const sel = G._gemSel && DATA.GEM_COLOR_BY_KEY[G._gemSel.color] ? G._gemSel : null;
+  const owned = [];
   DATA.GEM_COLORS.forEach(c => {
     for (let lv = 1; lv <= DATA.GEM_MAX; lv++) {
       const n = gemCount(p, c.key, lv);
-      if (n > 0) rows.push({ c, lv, n });
+      if (n > 0) owned.push({ c, lv, n });
     }
   });
-  let html = `<div class="gem-head">
+
+  let html = `<div class="gm-head">
     <span>宝石合成</span>
+    <div class="gm-tabs">
+      <button class="gm-tab${mode === 'merge' ? ' on' : ''}" data-gm-mode="merge">融合升级</button>
+      <button class="gm-tab${mode === 'convert' ? ' on' : ''}" data-gm-mode="convert">宝石转化</button>
+    </div>
     <span class="gem-gold">金币 <b>${fmt(p.gold || 0)}</b></span>
-  </div>
-  <div class="gem-tip">3 颗同级同色宝石 + 金币 → 1 颗高一级宝石，最高 ${DATA.GEM_MAX} 级</div>`;
-  if (!rows.length) {
+  </div>`;
+
+  html += `<div class="gm-wrap">
+    <div class="gm-furnace">
+      <canvas id="gemFurnace" width="230" height="230"></canvas>
+      <div class="gm-furnace-t">宝石融合炉</div>
+      <div class="gm-furnace-s">${sel
+        ? `${(DATA.GEM_COLOR_BY_KEY[sel.color] || {}).name} Lv.${sel.lv}`
+        : '点右侧宝石放入炉中'}</div>
+    </div>
+    <div class="gm-right">`;
+
+  if (!owned.length) {
     html += `<div class="gem-empty">还没有宝石，去「传送员 → 宝石矿洞」刷（每天 2 次）</div>`;
-    return html;
+  } else {
+    html += `<div class="gm-pick-t">持有的宝石（点一颗选中）</div><div class="gm-gems">`;
+    owned.forEach(({ c, lv, n }) => {
+      const on = sel && sel.color === c.key && sel.lv === lv;
+      html += `<div class="gm-gem${on ? ' on' : ''}" data-gm-pick="${c.key}|${lv}"
+        style="border-color:${c.color}${on ? '' : '66'}">
+        <span class="gem-dot" style="background:${c.color};color:${c.color}"></span>
+        <div class="gm-gem-nm" style="color:${c.color}">${c.name}<b>Lv.${lv}</b></div>
+        <div class="gm-gem-eff">${c.label} +${DATA.gemValue(c.key, lv)}${c.unit}</div>
+        <span class="gm-gem-cnt">×${n}</span></div>`;
+    });
+    html += `</div>`;
+
+    // 选中后的对比 / 转化面板
+    if (sel) {
+      const c = DATA.GEM_COLOR_BY_KEY[sel.color], lv = sel.lv;
+      if (mode === 'merge') {
+        const maxed = lv >= DATA.GEM_MAX;
+        const cost = maxed ? 0 : DATA.gemMergeCost(lv);
+        const can = !maxed && gemCount(p, c.key, lv) >= 3 && (p.gold || 0) >= cost;
+        html += `<div class="gm-cmp">
+          <div class="gm-cmp-h">${c.name} 升级对比</div>
+          <div class="gm-cmp-row">
+            <div class="gm-box now"><div class="gb-t">当前 Lv.${lv}</div>
+              <div class="gb-v" style="color:${c.color}">${c.label} +${DATA.gemValue(c.key, lv)}${c.unit}</div></div>
+            <div class="gm-arrow">→</div>
+            <div class="gm-box next"><div class="gb-t">${maxed ? '已满级' : '合成后 Lv.' + (lv + 1)}</div>
+              <div class="gb-v" style="color:${maxed ? '#8f8570' : '#5fdc4a'}">
+                ${c.label} +${DATA.gemValue(c.key, Math.min(DATA.GEM_MAX, lv + 1))}${c.unit}</div></div>
+          </div>
+          <div class="gm-cost">${maxed ? '已经是最高级' :
+            `消耗：<b>${c.name} Lv.${lv} ×3</b>（持有 ${gemCount(p, c.key, lv)}）+ 金币 <b>${fmt(cost)}</b>`}</div>
+          <button class="gm-go${can ? '' : ' off'}" data-gm-do="merge" ${can ? '' : 'disabled'}>
+            ${maxed ? '已满级' : '确定合成'}</button>
+        </div>`;
+      } else {
+        const cost = DATA.gemConvertCost(lv);
+        const can = (p.gold || 0) >= cost;
+        html += `<div class="gm-cmp">
+          <div class="gm-cmp-h">${c.name} Lv.${lv} → 转换成</div>
+          <div class="gm-conv">`;
+        DATA.GEM_COLORS.forEach(t => {
+          if (t.key === c.key) return;
+          html += `<button class="gm-conv-btn" data-gm-conv="${t.key}" style="border-color:${t.color}88;color:${t.color}">
+            <span class="gem-dot" style="background:${t.color};color:${t.color}"></span>${t.name}</button>`;
+        });
+        html += `</div>
+          <div class="gm-cost">同级别换色，消耗金币 <b>${fmt(cost)}</b>（持有 ${fmt(p.gold || 0)}）</div>
+          ${can ? '' : '<div class="gm-cost" style="color:#ff8a7a">金币不足</div>'}
+        </div>`;
+      }
+    }
   }
-  html += '<div class="gem-list">';
-  rows.forEach(({ c, lv, n }) => {
-    const canLv = lv < DATA.GEM_MAX;
-    const cost = canLv ? DATA.gemMergeCost(lv) : 0;
-    const can = canLv && n >= 3 && (p.gold || 0) >= cost;
-    html += `<div class="gem-row" style="border-color:${c.color}55">
-      <span class="gem-dot" style="background:${c.color}"></span>
-      <div class="gem-nm" style="color:${c.color}">${c.name} <b>Lv.${lv}</b>
-        <span class="gem-eff">${c.label} +${DATA.gemValue(c.key, lv)}${c.unit}</span></div>
-      <span class="gem-cnt">×${n}</span>
-      ${canLv
-        ? `<button class="gem-btn${can ? '' : ' off'}" data-gem-merge="${c.key}|${lv}" ${can ? '' : 'disabled'}>
-             合成 Lv.${lv + 1} · ${fmt(cost)} 金</button>`
-        : `<span class="gem-max">已满级</span>`}
-    </div>`;
-  });
-  html += '</div>';
+  html += `</div></div>`;
   return html;
+}
+
+/* 融合炉动画：石炉 + 火焰 + 悬浮宝石 */
+function drawGemFurnace() {
+  const cv = document.getElementById('gemFurnace');
+  if (!cv || !cv.getContext) return;
+  const g = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const cx = W / 2, base = H * 0.72;
+
+  // 底部火焰光
+  const glow = g.createRadialGradient(cx, base - 6, 4, cx, base - 6, 96);
+  glow.addColorStop(0, 'rgba(255,170,60,.55)');
+  glow.addColorStop(0.45, 'rgba(255,110,30,.22)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = glow;
+  g.beginPath(); g.arc(cx, base - 6, 96, 0, 6.283); g.fill();
+
+  // 炉体
+  g.beginPath();
+  g.moveTo(cx - 74, base - 26);
+  g.quadraticCurveTo(cx, base + 58, cx + 74, base - 26);
+  g.quadraticCurveTo(cx, base - 6, cx - 74, base - 26);
+  g.closePath();
+  const body = g.createLinearGradient(0, base - 30, 0, base + 50);
+  body.addColorStop(0, '#4a3b26');
+  body.addColorStop(1, '#1a1410');
+  g.fillStyle = body; g.fill();
+  g.strokeStyle = 'rgba(200,162,106,.75)'; g.lineWidth = 2; g.stroke();
+
+  // 炉口
+  g.beginPath(); g.ellipse(cx, base - 26, 74, 16, 0, 0, 6.283);
+  g.fillStyle = '#0d0a06'; g.fill();
+  g.strokeStyle = 'rgba(255,180,90,.55)'; g.lineWidth = 2; g.stroke();
+
+  // 火苗
+  const t = Date.now() / 300;
+  for (let i = 0; i < 5; i++) {
+    const ox = (i - 2) * 20 + Math.sin(t + i) * 5;
+    const hh = 26 + Math.sin(t * 1.7 + i) * 12;
+    g.beginPath();
+    g.moveTo(cx + ox - 10, base - 24);
+    g.quadraticCurveTo(cx + ox, base - 24 - hh, cx + ox + 10, base - 24);
+    g.closePath();
+    g.fillStyle = `rgba(255,${150 + i * 12},60,.5)`;
+    g.fill();
+  }
+
+  // 悬浮宝石
+  const sel = G._gemSel;
+  if (sel) {
+    const c = DATA.GEM_COLOR_BY_KEY[sel.color];
+    const gy = base - 118 + Math.sin(t * 0.9) * 5;
+    g.save();
+    g.translate(cx, gy);
+    g.shadowColor = c.color; g.shadowBlur = 26;
+    g.fillStyle = c.color;
+    g.beginPath();
+    g.moveTo(0, -22); g.lineTo(16, 0); g.lineTo(0, 22); g.lineTo(-16, 0);
+    g.closePath(); g.fill();
+    g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1.4; g.stroke();
+    g.beginPath(); g.moveTo(0, -22); g.lineTo(0, 22); g.strokeStyle = 'rgba(0,0,0,.25)'; g.stroke();
+    g.restore();
+  }
 }
 
 /* ---------------- 宝石：镶嵌 ---------------- */
@@ -3697,6 +3818,7 @@ function gemSocketHtml() {
     const n = socketCount(p, sl);
     const gems = p.socketGems[sl] || [];
     html += `<div class="gs-slot${sl === sel ? ' on' : ''}" data-gs-slot="${sl}">
+      <div class="gs-ic">${iconTag(sl, 28)}</div>
       <div class="gs-nm">${DATA.SLOTS[sl].name}</div>
       <div class="gs-dots">${Array.from({ length: DATA.GEM_SOCKET_MAX }, (_, i) => {
         const g = gems[i];
@@ -3742,9 +3864,10 @@ function gemSocketHtml() {
       const on = picked && picked.color === c.key && picked.lv === lv;
       html += `<div class="gs-gem${on ? ' on' : ''}" data-gs-pick="${c.key}|${lv}"
           style="border-color:${c.color}${on ? '' : '55'}">
-        <span class="gem-dot" style="background:${c.color}"></span>
-        <span style="color:${c.color}">${c.name}</span>
-        <b>Lv.${lv}</b><i>×${cnt}</i></div>`;
+        <span class="gem-dot" style="background:${c.color};color:${c.color}"></span>
+        <div class="gsg-t" style="color:${c.color}">${c.name}<b>Lv.${lv}</b></div>
+        <div class="gsg-e">${c.label} +${DATA.gemValue(c.key, lv)}${c.unit}</div>
+        <i>×${cnt}</i></div>`;
     }
   });
   if (!anyGem) html += `<div class="gem-empty">没有宝石，先去「宝石矿洞」刷</div>`;
@@ -4471,8 +4594,46 @@ function bindModal() {
     saveGame();
     openModal('codexEquip', '装备图鉴', codexEquipHtml());
   });
-  body.querySelectorAll('[data-act-gemmerge]').forEach(b => b.onclick = () => openModal('gemmerge', '宝石合成', gemMergeHtml()));
+  body.querySelectorAll('[data-act-gemmerge]').forEach(b => b.onclick = () => {
+    openModal('gemmerge', '宝石合成', gemMergeHtml());
+    requestAnimationFrame(drawGemFurnace);
+  });
   body.querySelectorAll('[data-act-gemsocket]').forEach(b => b.onclick = () => openModal('gemsocket', '宝石镶嵌', gemSocketHtml()));
+  body.querySelectorAll('[data-gm-mode]').forEach(b => b.onclick = () => {
+    G._gemMode = b.dataset.gmMode;
+    openModal('gemmerge', '宝石合成', gemMergeHtml());
+    requestAnimationFrame(drawGemFurnace);
+  });
+  body.querySelectorAll('[data-gm-pick]').forEach(b => b.onclick = () => {
+    const [color, lv] = b.dataset.gmPick.split('|');
+    G._gemSel = { color, lv: +lv };
+    openModal('gemmerge', '宝石合成', gemMergeHtml());
+    requestAnimationFrame(drawGemFurnace);
+  });
+  body.querySelectorAll('[data-gm-do]').forEach(b => b.onclick = () => {
+    const sel = G._gemSel;
+    if (!sel) return;
+    const r = mergeGems(G.player, sel.color, sel.lv);
+    if (!r.ok) { toast(r.msg); return; }
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    toast(`合成成功：${DATA.GEM_COLOR_BY_KEY[sel.color].name} Lv.${r.lv}`);
+    G._gemSel = { color: sel.color, lv: r.lv };
+    saveGame();
+    openModal('gemmerge', '宝石合成', gemMergeHtml());
+    requestAnimationFrame(drawGemFurnace);
+  });
+  body.querySelectorAll('[data-gm-conv]').forEach(b => b.onclick = () => {
+    const sel = G._gemSel;
+    if (!sel) return;
+    const r = convertGem(G.player, sel.color, sel.lv, b.dataset.gmConv);
+    if (!r.ok) { toast(r.msg); return; }
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    toast(`转化成功：${DATA.GEM_COLOR_BY_KEY[b.dataset.gmConv].name} Lv.${sel.lv}`);
+    G._gemSel = { color: b.dataset.gmConv, lv: sel.lv };
+    saveGame();
+    openModal('gemmerge', '宝石合成', gemMergeHtml());
+    requestAnimationFrame(drawGemFurnace);
+  });
   body.querySelectorAll('[data-gem-merge]').forEach(b => b.onclick = () => {
     const [color, lv] = b.dataset.gemMerge.split('|');
     const r = mergeGems(G.player, color, +lv);

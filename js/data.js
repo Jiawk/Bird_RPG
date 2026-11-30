@@ -1066,6 +1066,8 @@ DATA.gemMergeCost = (lv) => {
   const L = Math.max(1, Math.min(DATA.GEM_MAX - 1, lv || 1));
   return Math.round(50000 * Math.pow(100, (L - 1) / 7));
 };
+/* 宝石转化：同色同级互换（换个颜色），消耗金币 */
+DATA.gemConvertCost = (lv) => Math.round(80000 * Math.max(1, lv));
 /* 宝石副本掉落 */
 DATA.GEM_DROP = { countMin: 5, countMax: 10, lv12: 0.96, lv34: 0.03, lv5: 0.01 };
 /* 每个装备槽最多开孔数 / 开孔消耗 */

@@ -950,3 +950,92 @@ MNT-SRN-66AAA  MNT-SRN-79AAA  MNT-SRN-8CA2A  MNT-SRN-9FAAA  MNT-SRN-10JAAA
 三、打击音效移除（v216）
    去掉：普攻挥砍 attack、暴击 crit、受击 hurt
    保留：技能 cast / 怒吼 beastRoar / 升级 lvlup / 死亡 playerDie / BOSS 死 bossDie / 界面音
+
+================================================================================
+[2026-11-30] 魂器系统（v-new）
+================================================================================
+一、魂器总表（7 件，每件 10 阶，加成永久生效、7 件可同时拥有）
+
+  key        名称      专精属性    说明
+  ------------------------------------------------------------------------
+  spear     破晓枪      攻击力       专精攻击，越阶越锋锐
+  armilla   浑天仪      生命上限      专精生命上限，扛伤更稳
+  blade     死灵刀      暴击伤害      专精暴击伤害，越打越痛
+  wood      空桑之木     攻击速度      专精攻击速度，出手更快
+  vase      流云瓶      护甲        专精护甲，物理伤害减免
+  feather   孔雀翎      暴击率       专精暴击率，频繁出暴击
+  scythe    噬魂刃      吸血        专精吸血，边打边回血
+
+二、每阶数值（DATA.soulValue）
+  属性为「累计值」：Lv.N 直接取该行 N 阶的数字，不是每阶相加。
+
+  专精        1 阶    5 阶    10 阶   计算方式
+  ------------------------------------------------------------------------
+  攻击力         +2%     +10%    +20%    2% × 阶数
+  生命上限        +3%     +15%    +30%    3% × 阶数
+  护甲          +4%     +20%    +40%    4% × 阶数
+  攻击速度        +0.8%   +4%     +8%     0.8% × 阶数
+  暴击率         +0.4%   +2%     +4%     0.4% × 阶数
+  暴击伤害        +3%     +15%    +30%    3% × 阶数
+  吸血          +0.4%   +2%     +4%     0.4% × 阶数
+
+三、进阶花费（DATA.soulCost，升到该阶需要的量）
+
+  目标阶   魂能    金币
+  ----------------------------------------
+  Lv.1     6       400,000
+  Lv.2     9       740,000
+  Lv.3     12      1,369,000
+  Lv.4     15      2,532,650
+  Lv.5     18      4,685,403
+  Lv.6     21      8,667,995
+  Lv.7     24      16,035,790
+  Lv.8     27      29,666,212
+  Lv.9     30      54,882,491
+  Lv.10    33      101,532,609
+
+  单件 0→10 合计：魂能 195 · 金币 221,341,034
+  7 件全部满阶　：魂能 1365 · 金币 1,549,387,238
+
+四、获取方式（DATA.SOUL_BY_LOTTERY / SOUL_BY_FRAGMENT / SOUL_CODES）
+
+  浑天仪 armilla  → 抽奖专员·李准 抽奖，概率 0.5%；重复获得转 魂能 ×10
+  死灵刀 blade    → 魂器碎片 ×10 合成（魂器页面里点「碎片合成」）
+  其余 5 件       → 兑换码（见下），后续签到等活动也会开放
+
+五、魂器碎片（DATA.MATERIALS.soulShard）
+  只有 BOSS 掉落，按难度固定：简单 1% / 困难 2% / 地狱 3%（每次 1 个）
+  对应 DATA.SOUL_SHARD_DROP
+
+六、魂能（DATA.MATERIALS.soulEner）
+  只有 BOSS 掉落：基础 2% × 难度系数（简单 1.0 / 困难 1.35 / 地狱 1.8）
+  实际：简单 2.0% / 困难 2.7% / 地狱 3.6%（对应 DATA.SOUL_DROP）
+
+七、兑换码（DATA.SOUL_CODES，每件 10 个，共 50 个，一码只能用一次）
+
+  【破晓枪】
+    SOL-SPR-RBEC   SOL-SPR-5YY6   SOL-SPR-89EE   SOL-SPR-ERTQ   SOL-SPR-D37J
+    SOL-SPR-22DC   SOL-SPR-SEES   SOL-SPR-A4UL   SOL-SPR-TY4A   SOL-SPR-UVH7
+
+  【空桑之木】
+    SOL-WOD-J67X   SOL-WOD-6JQX   SOL-WOD-VYXX   SOL-WOD-49JB   SOL-WOD-H4K5
+    SOL-WOD-GAP5   SOL-WOD-BMS3   SOL-WOD-XGBM   SOL-WOD-CLM3   SOL-WOD-JT7R
+
+  【流云瓶】
+    SOL-VAS-DE43   SOL-VAS-RPF2   SOL-VAS-Z3XY   SOL-VAS-74ZA   SOL-VAS-CZP9
+    SOL-VAS-TBCB   SOL-VAS-99F6   SOL-VAS-HX72   SOL-VAS-5NXK   SOL-VAS-Q6AX
+
+  【孔雀翎】
+    SOL-FTH-AQKZ   SOL-FTH-4B8V   SOL-FTH-UFM9   SOL-FTH-3VDW   SOL-FTH-9VCQ
+    SOL-FTH-UMY3   SOL-FTH-BL9V   SOL-FTH-X8UJ   SOL-FTH-TLE6   SOL-FTH-E3V5
+
+  【噬魂刃】
+    SOL-SCY-PSVZ   SOL-SCY-HFV7   SOL-SCY-RB3K   SOL-SCY-UXZK   SOL-SCY-YKC4
+    SOL-SCY-HDT8   SOL-SCY-FDFH   SOL-SCY-3UXR   SOL-SCY-MH9A   SOL-SCY-W45Q
+
+八、代码位置
+  js/data.js  DATA.SOULS / SOUL_TIERS / soulValue / soulCost / SOUL_DROP
+              SOUL_SHARD_DROP / SOUL_CODES / SOUL_CODE_MAP / SOUL_FRAGMENT_COST
+  js/core.js  soulEnsure / soulBonus / soulUpgrade / soulGrant / soulCraft / redeemSoulCode
+  js/ui.js    soulHtml（右上角「魂器」入口）
+  js/combat.js BOSS 掉落魂能、魂器碎片

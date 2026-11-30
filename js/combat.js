@@ -599,6 +599,7 @@ function monsterDie(m) {
   p.kills++;
   if (m.isBoss) {
     p.bossKills++;
+    if (typeof activityBossKill === 'function') activityBossKill(p);   // 日活：BOSS 击杀计数
     // 记录「哪个难度的 BOSS」→ 解锁更高难度
     p.bossKillsByDiff = p.bossKillsByDiff || {};
     const _d = G.diff || 'normal';

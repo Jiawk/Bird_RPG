@@ -2808,3 +2808,37 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .sl-get-n{font-size:11px;color:#8f8570}
 .sl-code{display:flex;gap:8px;margin-top:auto;padding-top:8px}
 .sl-code .pc-input{flex:1;font-size:12px;padding:7px 10px}
+
+/* ============ 日常活跃 ============ */
+#hudDock .codex-btn.act-btn::before{content:'';background-image:none;
+  background:linear-gradient(135deg,#3b6a4a,#274a33 60%,#5a7a3a);
+  border:1px solid rgba(140,230,150,.5);box-shadow:0 0 10px rgba(95,220,74,.35)}
+.ac-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;
+  border-bottom:1px solid rgba(138,109,59,.4);padding-bottom:8px}
+.ac-head>span:first-child{font-family:var(--serif);font-size:18px;color:#ffe9a8;letter-spacing:.12em}
+.ac-date{margin-left:auto;font-size:11.5px;color:#8f8570}
+.ac-tip{font-size:11.5px;color:#8f8570;margin-bottom:10px}
+.ac-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.ac-row{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:5px;
+  border:1px solid rgba(138,109,59,.4);background:linear-gradient(180deg,rgba(30,26,16,.95),rgba(10,8,4,.98))}
+.ac-row.done{border-color:rgba(95,220,74,.55);background:linear-gradient(180deg,rgba(24,40,20,.95),rgba(8,14,6,.98))}
+.ac-chk{width:22px;height:22px;flex:0 0 22px;border-radius:50%;border:1px solid #6b5a3a;
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:#5fdc4a}
+.ac-row.done .ac-chk{border-color:#5fdc4a;background:rgba(30,60,26,.8)}
+.ac-main{flex:1;min-width:0}
+.ac-nm{font-family:var(--serif);font-size:13.5px;color:#e6dcc4}
+.ac-row.done .ac-nm{color:#b9ffb0}
+.ac-tip2{font-size:10.5px;color:#7d7563;margin-top:2px}
+.ac-bar{height:6px;border-radius:3px;background:rgba(0,0,0,.55);margin-top:6px;overflow:hidden;
+  border:1px solid rgba(138,109,59,.35)}
+.ac-bar i{display:block;height:100%;background:linear-gradient(90deg,#5fdc4a,#b9ffb0)}
+.ac-num{font-size:10.5px;color:#8f8570;margin-top:3px;text-align:right}
+.ac-reward{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:5px;
+  border:1px dashed #6b5a3a;background:rgba(24,18,10,.8);margin-bottom:10px}
+.ac-rw-t{font-size:11.5px;color:#8f8570}
+.ac-rw-list{display:flex;gap:12px;margin-left:auto}
+.ac-rw{font-size:12.5px;font-family:var(--serif)}
+.ac-btn{width:100%;padding:10px;border-radius:3px;cursor:pointer;
+  font-family:var(--serif);font-size:16px;letter-spacing:.16em;color:#1a1206;
+  background:linear-gradient(180deg,#ffe9a8,#d4af37);border:1px solid #ffd24a}
+.ac-btn.off{background:linear-gradient(180deg,#3a3428,#1a160f);color:#8f8570;border-color:#4a3d28;cursor:not-allowed}

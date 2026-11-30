@@ -1782,6 +1782,70 @@ function gemBonus(p) {
   return out;
 }
 
+
+/* ================= 每日活跃（日活任务） ================= */
+DATA.ACTIVITY_TASKS = [
+  { key:'boss',  need:10, name:'击杀任意 BOSS 10 只', tip:'任意难度、任意地图的 BOSS 都算' },
+  { key:'daily', need:null, name:'完成全部每日副本', tip:'传送员 → 每日副本，把 5 个都打一遍' },
+  { key:'tower', need:1, name:'挑战一次试炼之塔', tip:'胜负不论，进一次就算' }
+];
+DATA.ACTIVITY_REWARD = { soulEner:1, sourceCrystal:1, petRein:1 };
+
+function activityEnsure(p) {
+  const today = todayStr();
+  if (!p.activity || p.activity.date !== today) {
+    p.activity = { date: today, boss: 0, tower: 0, claimed: false };
+  }
+  const a = p.activity;
+  if (typeof a.boss !== 'number') a.boss = 0;
+  if (typeof a.tower !== 'number') a.tower = 0;
+  if (typeof a.claimed !== 'boolean') a.claimed = false;
+  return a;
+}
+/* 今日已完成几个每日副本 */
+function activityDailyDone(p) {
+  const day = todayStr();
+  let n = 0;
+  (DATA.DAILY_ROOMS || []).forEach(cfg => {
+    if (p.dailyDone && p.dailyDone[cfg.key + '@' + day]) n++;
+  });
+  return n;
+}
+function activityState(p) {
+  const a = activityEnsure(p);
+  const dailyTotal = (DATA.DAILY_ROOMS || []).length;
+  const dailyDone = activityDailyDone(p);
+  const list = [
+    { key:'boss',  name:DATA.ACTIVITY_TASKS[0].name, tip:DATA.ACTIVITY_TASKS[0].tip,
+      cur:Math.min(a.boss, 10), need:10, done:a.boss >= 10 },
+    { key:'daily', name:DATA.ACTIVITY_TASKS[1].name, tip:DATA.ACTIVITY_TASKS[1].tip,
+      cur:dailyDone, need:dailyTotal, done:dailyDone >= dailyTotal },
+    { key:'tower', name:DATA.ACTIVITY_TASKS[2].name, tip:DATA.ACTIVITY_TASKS[2].tip,
+      cur:Math.min(a.tower, 1), need:1, done:a.tower >= 1 }
+  ];
+  const allDone = list.every(x => x.done);
+  return { list, allDone, claimed:a.claimed, canClaim:allDone && !a.claimed };
+}
+function activityBossKill(p) {
+  const a = activityEnsure(p);
+  a.boss += 1;
+  return a.boss;
+}
+function activityTowerTry(p) {
+  const a = activityEnsure(p);
+  a.tower += 1;
+  return a.tower;
+}
+function activityClaim(p) {
+  const st = activityState(p);
+  if (!st.allDone) return { ok:false, msg:'还有任务没完成' };
+  if (st.claimed) return { ok:false, msg:'今天已经领过了' };
+  const R = DATA.ACTIVITY_REWARD;
+  for (const k in R) p.materials[k] = (p.materials[k] || 0) + R[k];
+  activityEnsure(p).claimed = true;
+  return { ok:true, reward:R };
+}
+
 /* ================= 魂器 ================= */
 function soulEnsure(p) {
   if (!p.souls || typeof p.souls !== 'object') p.souls = {};

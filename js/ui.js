@@ -442,6 +442,7 @@ function updateHUD(dt) {
   if (typeof updateAuraHud === 'function') updateAuraHud();
   if (typeof updateMountHud === 'function') updateMountHud();
   if (typeof updatePetHud === 'function') updatePetHud();
+  if (typeof updateActivityDot === 'function') updateActivityDot();
   const need = DATA.expForLevel(p.level);
   const xpPct = p.level >= DATA.MAX_LEVEL ? 100 : clamp(p.exp / need, 0, 1) * 100;
 
@@ -934,6 +935,7 @@ function handleCommand(act) {
     case 'ringup': toggleModal('ringup', '特戒强化', ringUpHtml); break;
     case 'codexEquip': toggleModal('codexEquip', '装备图鉴', codexEquipHtml); break;
     case 'soul': toggleModal('soul', '魂器', soulHtml); break;
+    case 'activity': toggleModal('activity', '日常活跃', activityHtml); break;
     case 'codexCollect': toggleModal('codexCollect', '收藏图鉴', codexCollectHtml); break;
     case 'debug': toggleModal('debug', '调试面板 · N', debugHtml); break;
     case 'tower': toggleModal('tower', '爬塔 · 试炼之塔', towerHtml); break;
@@ -1751,6 +1753,15 @@ document.addEventListener('pointerdown', e => {
   });
   if (_hudTipTimer) { clearTimeout(_hudTipTimer); _hudTipTimer = null; }
 });
+
+/* 日活红点 */
+function updateActivityDot() {
+  const el = document.getElementById('activityDot');
+  if (!el || !G.player) return;
+  let show = false;
+  try { show = activityState(G.player).canClaim; } catch (e) {}
+  if (show) el.classList.remove('hidden'); else el.classList.add('hidden');
+}
 
 /* ---------------- 坐骑状态 HUD ---------------- */
 function updateMountHud() {
@@ -3598,6 +3609,46 @@ function codexBonusState(p, room) {
 }
 
 
+
+/* ---------------- 日常活跃 ---------------- */
+function activityHtml() {
+  const p = G.player;
+  const st = activityState(p);
+  const R = DATA.ACTIVITY_REWARD;
+  const rewardTxt = Object.keys(R).map(k => {
+    const m = DATA.MATERIALS[k];
+    return `<span class="ac-rw" style="color:${m.color}">${m.name} ×${R[k]}</span>`;
+  }).join('');
+
+  let html = `<div class="ac-head">
+    <span>今日活跃</span>
+    <span class="ac-date">${todayStr()}</span>
+  </div>
+  <div class="ac-tip">每天 0 点刷新，完成 3 项即可领取奖励</div>
+  <div class="ac-list">`;
+  st.list.forEach(t => {
+    const pct = Math.min(100, t.cur / Math.max(1, t.need) * 100);
+    html += `<div class="ac-row${t.done ? ' done' : ''}">
+      <div class="ac-chk">${t.done ? '✓' : ''}</div>
+      <div class="ac-main">
+        <div class="ac-nm">${t.name}</div>
+        <div class="ac-tip2">${t.tip}</div>
+        <div class="ac-bar"><i style="width:${pct}%"></i></div>
+        <div class="ac-num">${t.cur} / ${t.need}</div>
+      </div>
+    </div>`;
+  });
+  html += `</div>
+  <div class="ac-reward">
+    <div class="ac-rw-t">完成奖励</div>
+    <div class="ac-rw-list">${rewardTxt}</div>
+  </div>
+  <button class="ac-btn${st.canClaim ? '' : ' off'}" data-ac-claim="1" ${st.canClaim ? '' : 'disabled'}>
+    ${st.claimed ? '今日已领取' : (st.allDone ? '领取奖励' : '完成后可领取')}
+  </button>`;
+  return html;
+}
+
 /* ---------------- 魂器 ---------------- */
 function soulHowTo(key) {
   if (key === DATA.SOUL_BY_LOTTERY) return '抽奖专员 · 李准（0.5%）';
@@ -5346,10 +5397,24 @@ function mountSound(key) {
     closeModal(); enterRoom(HOLY_TOWN); logMsg('穿过光门，来到圣光大陆', 'level');
   });
   body.querySelectorAll('[data-act-enhance]').forEach(b => b.onclick = () => openModal('enhance', '铁匠 · 装备强化', enhanceHtml()));
-  body.querySelectorAll('[data-tower-start]').forEach(b => b.onclick = () => enterTower(+b.dataset.towerStart));
+  body.querySelectorAll('[data-tower-start]').forEach(b => b.onclick = () => {
+    if (typeof activityTowerTry === 'function') activityTowerTry(G.player);
+    enterTower(+b.dataset.towerStart);
+  });
   body.querySelectorAll('[data-soul-sel]').forEach(b => b.onclick = () => {
     G._soulSel = b.dataset.soulSel;
     openModal('soul', '魂器', soulHtml());
+  });
+  body.querySelectorAll('[data-ac-claim]').forEach(b => b.onclick = () => {
+    const r = activityClaim(G.player);
+    if (!r.ok) { toast(r.msg); return; }
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    const txt = Object.keys(r.reward).map(k => `${DATA.MATERIALS[k].name}×${r.reward[k]}`).join(' · ');
+    bigAnnounce('🎁 日常活跃奖励', '#ffd24a');
+    toast('领取成功：' + txt);
+    logMsg('🎁 日常活跃奖励：' + txt, 'loot');
+    saveGame(); updateActivityDot();
+    openModal('activity', '日常活跃', activityHtml());
   });
   body.querySelectorAll('[data-soul-craft]').forEach(b => b.onclick = () => {
     const r = soulCraft(G.player);

@@ -2785,3 +2785,10 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
   .gm-furnace{width:100%;flex:none}
   .gm-gems{max-height:none}
 }
+
+/* 转化按钮：颜色名 + 效果 */
+.gm-conv-btn{flex-direction:column;align-items:flex-start;gap:1px;position:relative;padding-left:26px}
+.gm-conv-btn .gem-dot{position:absolute;left:9px;top:12px}
+.gmc-t{font-size:12px}
+.gmc-e{font-size:10px;color:#8f8570}
+.gm-conv-btn.cur{opacity:.45;cursor:not-allowed;border-style:dashed}

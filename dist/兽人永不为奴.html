@@ -2793,6 +2793,13 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
   .gm-gems{max-height:none}
 }
 
+/* 转化按钮：颜色名 + 效果 */
+.gm-conv-btn{flex-direction:column;align-items:flex-start;gap:1px;position:relative;padding-left:26px}
+.gm-conv-btn .gem-dot{position:absolute;left:9px;top:12px}
+.gmc-t{font-size:12px}
+.gmc-e{font-size:10px;color:#8f8570}
+.gm-conv-btn.cur{opacity:.45;cursor:not-allowed;border-style:dashed}
+
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
 </head>
@@ -6588,7 +6595,8 @@ function mergeGems(p, color, lv) {
 }
 /* 宝石转化：同级别换颜色，消耗金币 */
 function convertGem(p, fromColor, lv, toColor) {
-  if (fromColor === toColor) return { ok:false, msg:'颜色相同，不用转' };
+  if (!fromColor || !toColor) return { ok:false, msg:'宝石无效' };
+  if (fromColor === toColor) return { ok:false, msg:'不能转成同一种宝石' };
   if (!gemTake(p, fromColor, lv, 1)) return { ok:false, msg:'没有这颗宝石' };
   const cost = DATA.gemConvertCost(lv);
   if ((p.gold || 0) < cost) { gemAdd(p, fromColor, lv, 1); return { ok:false, msg:`金币不足（需 ${cost.toLocaleString()}）` }; }
@@ -13942,9 +13950,17 @@ function gemMergeHtml() {
           <div class="gm-cmp-h">${c.name} Lv.${lv} → 转换成</div>
           <div class="gm-conv">`;
         DATA.GEM_COLORS.forEach(t => {
-          if (t.key === c.key) return;
+          if (t.key === c.key) {
+            html += `<button class="gm-conv-btn cur" disabled style="border-color:${t.color}66;color:${t.color}">
+              <span class="gem-dot" style="background:${t.color};color:${t.color}"></span>
+              <span class="gmc-t">${t.name}</span>
+              <span class="gmc-e">当前宝石 · 不可选</span></button>`;
+            return;
+          }
           html += `<button class="gm-conv-btn" data-gm-conv="${t.key}" style="border-color:${t.color}88;color:${t.color}">
-            <span class="gem-dot" style="background:${t.color};color:${t.color}"></span>${t.name}</button>`;
+            <span class="gem-dot" style="background:${t.color};color:${t.color}"></span>
+            <span class="gmc-t">${t.name}</span>
+            <span class="gmc-e">${t.label} +${DATA.gemValue(t.key, lv)}${t.unit}</span></button>`;
         });
         html += `</div>
           <div class="gm-cost">同级别换色，消耗金币 <b>${fmt(cost)}</b>（持有 ${fmt(p.gold || 0)}）</div>
@@ -14846,6 +14862,7 @@ function bindModal() {
   body.querySelectorAll('[data-gm-conv]').forEach(b => b.onclick = () => {
     const sel = G._gemSel;
     if (!sel) return;
+    if (b.dataset.gmConv === sel.color) { toast('不能转成同一种宝石'); return; }
     const r = convertGem(G.player, sel.color, sel.lv, b.dataset.gmConv);
     if (!r.ok) { toast(r.msg); return; }
     if (typeof Sfx !== 'undefined') Sfx.play('success');

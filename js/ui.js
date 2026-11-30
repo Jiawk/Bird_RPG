@@ -3721,9 +3721,17 @@ function gemMergeHtml() {
           <div class="gm-cmp-h">${c.name} Lv.${lv} → 转换成</div>
           <div class="gm-conv">`;
         DATA.GEM_COLORS.forEach(t => {
-          if (t.key === c.key) return;
+          if (t.key === c.key) {
+            html += `<button class="gm-conv-btn cur" disabled style="border-color:${t.color}66;color:${t.color}">
+              <span class="gem-dot" style="background:${t.color};color:${t.color}"></span>
+              <span class="gmc-t">${t.name}</span>
+              <span class="gmc-e">当前宝石 · 不可选</span></button>`;
+            return;
+          }
           html += `<button class="gm-conv-btn" data-gm-conv="${t.key}" style="border-color:${t.color}88;color:${t.color}">
-            <span class="gem-dot" style="background:${t.color};color:${t.color}"></span>${t.name}</button>`;
+            <span class="gem-dot" style="background:${t.color};color:${t.color}"></span>
+            <span class="gmc-t">${t.name}</span>
+            <span class="gmc-e">${t.label} +${DATA.gemValue(t.key, lv)}${t.unit}</span></button>`;
         });
         html += `</div>
           <div class="gm-cost">同级别换色，消耗金币 <b>${fmt(cost)}</b>（持有 ${fmt(p.gold || 0)}）</div>
@@ -4625,6 +4633,7 @@ function bindModal() {
   body.querySelectorAll('[data-gm-conv]').forEach(b => b.onclick = () => {
     const sel = G._gemSel;
     if (!sel) return;
+    if (b.dataset.gmConv === sel.color) { toast('不能转成同一种宝石'); return; }
     const r = convertGem(G.player, sel.color, sel.lv, b.dataset.gmConv);
     if (!r.ok) { toast(r.msg); return; }
     if (typeof Sfx !== 'undefined') Sfx.play('success');

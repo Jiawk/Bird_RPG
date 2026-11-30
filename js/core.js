@@ -1747,7 +1747,8 @@ function mergeGems(p, color, lv) {
 }
 /* 宝石转化：同级别换颜色，消耗金币 */
 function convertGem(p, fromColor, lv, toColor) {
-  if (fromColor === toColor) return { ok:false, msg:'颜色相同，不用转' };
+  if (!fromColor || !toColor) return { ok:false, msg:'宝石无效' };
+  if (fromColor === toColor) return { ok:false, msg:'不能转成同一种宝石' };
   if (!gemTake(p, fromColor, lv, 1)) return { ok:false, msg:'没有这颗宝石' };
   const cost = DATA.gemConvertCost(lv);
   if ((p.gold || 0) < cost) { gemAdd(p, fromColor, lv, 1); return { ok:false, msg:`金币不足（需 ${cost.toLocaleString()}）` }; }

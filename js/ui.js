@@ -2443,13 +2443,35 @@ function smithHtml() {
   const items = p.bag.filter(it => it.type !== 'potion');
   if (!items.length) return enh + '<div style="color:#8f8570">背包里没有可出售的装备</div>';
   let html = enh + '<div class="npc-list">';
+  const extras = extraRelicList(p).length;
+  if (extras) {
+    html += `<div class="npc-row" style="border-color:#ffd24a66"><div>
+      <div class="nr-name" style="color:#ffd24a">一键清理多余圣物（${extras} 件）</div>
+      <div class="nr-info">同一套同一部位只留 1 件，其余分解为 源晶×1 + 金币 30 万</div></div>
+      <button data-salvage-relics="1" style="border-color:#d4af37;color:#ffd24a">清理</button></div>`;
+  }
   items.forEach(it => {
     const q = DATA.QUALITY.find(x => x.key === (it.qKey || it.quality))
               || { name:'普通', color:'#c8c8c8', key:'common' };
     const price = Math.round((20 + it.ilvl * 8) * Math.pow(2.2, DATA.QUALITY.indexOf(q)));
+    const isRelic = !!(it.relicKey || it.relicPieceKey);
+    const isRing = !!it.ringKey;
+    let tip, btn;
+    if (isRelic) {
+      tip = '圣物 · 分解得 源晶×1 + 金币 30 万';
+      btn = `<button data-sell="${it.id}" style="border-color:#d4af37;color:#ffd24a">分解</button>
+             <button data-discard="${it.id}" class="dis">丢弃</button>`;
+    } else if (isRing) {
+      tip = '特戒 · 分解得 源晶×1（凑不齐 2 枚同星时可分解）';
+      btn = `<button data-sell="${it.id}" style="border-color:#c08cff;color:#e0c0ff">分解</button>
+             <button data-discard="${it.id}" class="dis">丢弃</button>`;
+    } else {
+      tip = `物品等级 ${it.ilvl}　售价 ${price} 金`;
+      btn = `<button data-sell="${it.id}">出售</button>`;
+    }
     html += `<div class="npc-row"><div><div class="nr-name" style="color:${it.color}">${it.name}</div>
-      <div class="nr-info">物品等级 ${it.ilvl}　售价 ${price} 金</div></div>
-      <button data-sell="${it.id}">出售</button></div>`;
+      <div class="nr-info">${tip}</div></div>
+      <div style="display:flex;gap:6px">${btn}</div></div>`;
   });
   return html + '</div>';
 }
@@ -4139,7 +4161,27 @@ function bindModal() {
 
   body.querySelectorAll('[data-sell]').forEach(b => b.onclick = () => {
     const it = G.player.bag.find(x => x.id === b.dataset.sell);
-    if (it) { sellItem(G.player, it); openModal('smith', '铁匠 · 范在英', smithHtml()); }
+    if (it) { sellItem(G.player, it); saveGame(); openModal('smith', '铁匠 · 范在英', smithHtml()); }
+  });
+  body.querySelectorAll('[data-discard]').forEach(b => b.onclick = () => {
+    const it = G.player.bag.find(x => x.id === b.dataset.discard);
+    if (!it) return;
+    if (!confirm(`确定丢弃【${it.name}】吗？\n丢弃不会返还任何材料。`)) return;
+    discardItem(G.player, it);
+    toast(`已丢弃 ${it.name}`);
+    saveGame();
+    openModal('smith', '铁匠 · 范在英', smithHtml());
+  });
+  body.querySelectorAll('[data-salvage-relics]').forEach(b => b.onclick = () => {
+    const n = extraRelicList(G.player).length;
+    if (!n) { toast('没有多余的圣物'); return; }
+    if (!confirm(`确定分解 ${n} 件多余圣物吗？\n每件返还 源晶×1 + 金币 30 万`)) return;
+    const r = salvageExtraRelics(G.player);
+    saveGame();
+    if (typeof Sfx !== 'undefined') Sfx.play('shopSuccess');
+    toast(`分解 ${r.n} 件圣物：源晶 +${r.crystal} · 金币 +${fmt(r.gold)}`);
+    logMsg(`♻ 一键分解多余圣物 ${r.n} 件`, 'loot');
+    openModal('smith', '铁匠 · 范在英', smithHtml());
   });
 
   body.querySelectorAll('[data-equip-passive]').forEach(b => b.onclick = () => {

@@ -530,8 +530,26 @@ function removeFromBag(p, item) {
 
 function sellItem(p, item) {
   normalizeSlot(item);
-  if (item.ringKey) { toast('特戒无法分解或出售'); return; }
-  if (item.relicKey || item.relicPieceKey) { toast('圣物无法出售'); return; }
+  // 圣物：抽奖限定，重复件分解成源晶 + 金币
+  if (item.relicKey || item.relicPieceKey) {
+    p.materials.sourceCrystal = (p.materials.sourceCrystal || 0) + 1;
+    p.gold = (p.gold || 0) + 300000;
+    if (typeof ensureGold === 'function') ensureGold(p);
+    removeFromBag(p, item);
+    toast(`分解圣物 ${item.name}：源晶 +1 · 金币 +300,000`);
+    logMsg(`♻ 分解圣物 ${item.name}：源晶×1 金币×300000`, 'loot');
+    if (typeof Sfx !== 'undefined') Sfx.play('shopSuccess');
+    return;
+  }
+  // 特戒：落单的（凑不齐 2 枚同星）分解成源晶
+  if (item.ringKey) {
+    p.materials.sourceCrystal = (p.materials.sourceCrystal || 0) + 1;
+    removeFromBag(p, item);
+    toast(`分解特戒 ${item.name}：源晶 +1`);
+    logMsg(`♻ 分解特戒 ${item.name}：源晶×1`, 'loot');
+    if (typeof Sfx !== 'undefined') Sfx.play('shopSuccess');
+    return;
+  }
   // 神话（红装）出售 → 返还打造材料，而不是金币
   if (item.qKey === 'mythic') {
     p.materials.scale = (p.materials.scale || 0) + 1;
@@ -549,6 +567,13 @@ function sellItem(p, item) {
   toast(`出售 ${item.name} +${price} 金`);
 }
 
+/* 直接丢弃（不退任何东西，用于清理） */
+function discardItem(p, item) {
+  if (!item) return false;
+  removeFromBag(p, item);
+  return true;
+}
+
 /* 收集「背包里比身上弱的红装」（特戒 / 圣物 自动排除） */
 function mythicSalvageList(p) {
   const out = [];
@@ -563,6 +588,33 @@ function mythicSalvageList(p) {
     out.push(it);
   }
   return out;
+}
+
+/* 背包里「多余的圣物」（同一套同一部位只留一件；圣物武器同职业只留一件） */
+function extraRelicList(p) {
+  const seen = new Set(), out = [];
+  for (const it of (p.bag || [])) {
+    if (!it) continue;
+    const isRelic = it.relicKey || it.relicPieceKey;
+    if (!isRelic) continue;
+    const key = it.relicPieceKey || it.relicKey;
+    if (!seen.has(key)) { seen.add(key); continue; }
+    out.push(it);
+  }
+  return out;
+}
+
+/* 一键清理多余圣物 */
+function salvageExtraRelics(p) {
+  const list = extraRelicList(p);
+  list.forEach(it => {
+    p.materials.sourceCrystal = (p.materials.sourceCrystal || 0) + 1;
+    p.gold = (p.gold || 0) + 300000;
+    removeFromBag(p, it);
+  });
+  if (typeof ensureGold === 'function') ensureGold(p);
+  recalcStats(p);
+  return { n: list.length, crystal: list.length, gold: list.length * 300000 };
 }
 
 /* 分解（每件返还 龙鳞片1 + 虚空碎片2） */

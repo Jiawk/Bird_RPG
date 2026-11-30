@@ -2634,3 +2634,7 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 @media(max-width:960px){
   #hudDock .codex-btn.soul-btn::before{width:32px;height:32px}
 }
+
+/* 铁匠列表里的次要操作按钮 */
+.npc-row .dis{border-color:#4a3d28 !important;color:#8f8570 !important}
+.npc-row .dis:hover{border-color:#ff6a5a !important;color:#ff9a8a !important}

@@ -23,7 +23,7 @@ const RING_IDX = {
 const MAT_IDX = { iron:27, mithril:28, scale:29, shard:30, stone:31, protect:32, skillT:33, breakT:34, bossToken:35,
   talentStone:37, sourceCrystal:38, petRein:44, soulEner:45, soulShard:46 };
 const TALENT_IDX = { soulPoison:39, recovery:40, execute:41, revive:42 };
-const EQUIP_COUNT = 47;
+const EQUIP_COUNT = 48;
 const BOOK_IDX = 36;
 const POTION_IDX  = { hp:18, mp:19 };
 
@@ -106,6 +106,7 @@ function buildCreateScreen() {
 function uiInit() {
   document.documentElement.style.setProperty('--icon-sheet', `url(${ASSETS.equip || ASSETS.icons})`);
   document.documentElement.style.setProperty('--skill-sheet', `url(${ASSETS.skills})`);
+  if (ASSETS.equip) document.documentElement.style.setProperty('--equip-sheet', `url(${ASSETS.equip})`);
   if (ASSETS.souls) document.documentElement.style.setProperty('--soul-sheet', `url(${ASSETS.souls})`);
   if (ASSETS.units) {
     document.documentElement.style.setProperty('--units-sheet', `url(${ASSETS.units})`);

@@ -2810,9 +2810,15 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .sl-code .pc-input{flex:1;font-size:12px;padding:7px 10px}
 
 /* ============ 日常活跃 ============ */
-#hudDock .codex-btn.act-btn::before{content:'';background-image:none;
-  background:linear-gradient(135deg,#3b6a4a,#274a33 60%,#5a7a3a);
-  border:1px solid rgba(140,230,150,.5);box-shadow:0 0 10px rgba(95,220,74,.35)}
+#hudDock .codex-btn.act-btn::before{content:'';background-image:var(--equip-sheet);
+  background-repeat:no-repeat;background-size:calc(48 * 42px) 42px;
+  background-position:calc(-47 * 42px) 0;
+  border:1px solid rgba(140,230,150,.55);border-radius:4px;
+  box-shadow:0 0 10px rgba(95,220,74,.35)}
+@media(max-width:960px){
+  #hudDock .codex-btn.act-btn::before{background-size:calc(48 * 32px) 32px;
+    background-position:calc(-47 * 32px) 0}
+}
 .ac-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;
   border-bottom:1px solid rgba(138,109,59,.4);padding-bottom:8px}
 .ac-head>span:first-child{font-family:var(--serif);font-size:18px;color:#ffe9a8;letter-spacing:.12em}

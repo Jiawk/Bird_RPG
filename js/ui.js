@@ -2976,9 +2976,21 @@ function warehouseHtml() {
   const page = clamp(p.whPage || 0, 0, WH_PAGES - 1);
   const start = page * WH_PAGE_SIZE, end = start + WH_PAGE_SIZE;
 
+  const multi = !!G._whMulti;
+  const sel = G._whSel || (G._whSel = new Set());
+  for (const id of Array.from(sel)) {
+    if (!p.warehouse.some(x => x.id === id)) sel.delete(id);   // 已不在仓库的自动剔除
+  }
   let html = '<div class="warehouse-head">'
     + `<span>仓库容量 <b>${p.warehouse.length} / ${WH_MAX}</b></span>`
     + `<span>背包 ${p.bag.length} / ${BAG_MAX}</span></div>`;
+  html += '<div class="wh-tools">'
+    + `<button class="wh-tool${multi ? ' on' : ''}" data-wh-multi="1">${multi ? '✓ 多选中' : '多选'}</button>`
+    + (multi ? `<button class="wh-tool" data-wh-all="1">全选本页</button>`
+             + `<button class="wh-tool ghost" data-wh-clear="1">清空选择</button>`
+             + `<button class="wh-tool go${sel.size ? '' : ' off'}" data-wh-tobag-all="1" ${sel.size ? '' : 'disabled'}>移出到背包（${sel.size}）</button>`
+             : `<span class="wh-tip">点「多选」后可以批量移出到背包</span>`)
+    + '</div>';
 
   html += '<div class="bag-pager">';
   for (let i = 0; i < WH_PAGES; i++) {
@@ -2990,31 +3002,34 @@ function warehouseHtml() {
   for (let i = start; i < end; i++) {
     const it = p.warehouse[i];
     if (!it) { html += '<div class="bag-cell empty">—</div>'; continue; }
+    const picked = multi && sel.has(it.id);
     if (it.ringKey) {
       const st = it.star || 0;
-      html += `<div class="bag-cell relic-ring has" data-wh-item="${it.id}">
+      html += `<div class="bag-cell relic-ring has${picked ? ' picked' : ''}" data-wh-item="${it.id}">
         ${iconTag(it.ringSlot || 'ring_exp', 30)}
         <div class="nm" style="color:#ff8a8a">${DATA.SPECIAL_RINGS[it.ringKey].name}${st ? ' ' + '★'.repeat(st) : ''}</div></div>`;
     } else if (it.type === 'potion') {
       const pi = POTION_IDX[it.key] !== undefined ? POTION_IDX[it.key] : 18;
-      html += `<div class="bag-cell potion" data-wh-item="${it.id}">
+      html += `<div class="bag-cell potion${picked ? ' picked' : ''}" data-wh-item="${it.id}">
         <span class="ic-sprite" style="width:34px;height:34px;background-size:${34 * EQUIP_COUNT}px 34px;background-position:${-pi * 34}px 0"></span>
         <div class="nm" style="color:${it.color}">${it.name}</div>
         <span class="stack">×${it.count || 1}</span></div>`;
     } else if (it.type === 'book') {
-      html += `<div class="bag-cell book" data-wh-item="${it.id}">
+      html += `<div class="bag-cell book${picked ? ' picked' : ''}" data-wh-item="${it.id}">
         <div class="ic" style="color:${it.color};font-family:var(--serif)">书</div>
         <div class="nm" style="color:${it.color}">${it.name}</div>
         <span class="stack">×${it.count || 1}</span></div>`;
     } else {
-      html += `<div class="bag-cell" data-wh-item="${it.id}">
+      html += `<div class="bag-cell${picked ? ' picked' : ''}" data-wh-item="${it.id}">
         ${iconTag(it.slot, 30, it.wtype, it.relicKey)}
         <div class="nm" style="color:${it.color}">${it.name}</div>
         <span class="cp-mini">${Math.round(itemPower(it))}</span></div>`;
     }
   }
   html += '</div>';
-  html += '<div style="font-size:11px;color:#8f8570;margin-top:10px">左键点物品 → 详情页里选「移到背包」</div>';
+  html += `<div style="font-size:11px;color:#8f8570;margin-top:10px">${multi
+    ? '多选模式下点格子即可勾选，再点「移出到背包」'
+    : '左键点物品 → 详情页里选「移到背包」'}</div>`;
   return html;
 }
 
@@ -4316,7 +4331,7 @@ function bindModal() {
     saveGame(); closeModal();
   });
   body.querySelectorAll('[data-idt-tobag]').forEach(el => el.onclick = () => {
-    const it = findItem(el.dataset.idtToBag); if (!it) return;
+    const it = findItem(el.dataset.idtTobag); if (!it) return;
     const r = toBag(G.player, it);
     if (!r.ok) { toast(r.msg); return; }
     toast('已移到背包：' + it.name);
@@ -4342,8 +4357,47 @@ function bindModal() {
     el.onmouseleave = hideTooltip;
     el.onclick = () => {
       hideTooltip();
+      if (G._whMulti) {                      // 多选模式：点一下勾选/取消
+        const sel = G._whSel || (G._whSel = new Set());
+        if (sel.has(it.id)) sel.delete(it.id); else sel.add(it.id);
+        openModal('warehouse', '仓库 · 大木箱', warehouseHtml());
+        return;
+      }
       openModal('item', it.name, itemDetailHtml(it.id, 'wh'));
     };
+  });
+  body.querySelectorAll('[data-wh-multi]').forEach(el => el.onclick = () => {
+    G._whMulti = !G._whMulti;
+    if (!G._whMulti && G._whSel) G._whSel.clear();
+    openModal('warehouse', '仓库 · 大木箱', warehouseHtml());
+  });
+  body.querySelectorAll('[data-wh-all]').forEach(el => el.onclick = () => {
+    const p = G.player, sel = G._whSel || (G._whSel = new Set());
+    const page = clamp(p.whPage || 0, 0, WH_PAGES - 1);
+    const start = page * WH_PAGE_SIZE, end = start + WH_PAGE_SIZE;
+    p.warehouse.slice(start, end).forEach(x => { if (x) sel.add(x.id); });
+    openModal('warehouse', '仓库 · 大木箱', warehouseHtml());
+  });
+  body.querySelectorAll('[data-wh-clear]').forEach(el => el.onclick = () => {
+    if (G._whSel) G._whSel.clear();
+    openModal('warehouse', '仓库 · 大木箱', warehouseHtml());
+  });
+  body.querySelectorAll('[data-wh-tobag-all]').forEach(el => el.onclick = () => {
+    const p = G.player, sel = G._whSel || new Set();
+    const ids = Array.from(sel);
+    if (!ids.length) { toast('还没有勾选物品'); return; }
+    let ok = 0, full = 0, miss = 0;
+    for (const id of ids) {
+      const it = p.warehouse.find(x => x.id === id);
+      if (!it) { miss++; continue; }
+      const r = toBag(p, it);
+      if (r.ok) ok++; else if (r.msg === '背包已满') { full++; break; }
+    }
+    sel.clear();
+    saveGame();
+    if (typeof Sfx !== 'undefined') Sfx.play('confirm');
+    toast(`已移出到背包 ${ok} 件${full ? '（背包已满，剩余未移出）' : ''}`);
+    openModal('warehouse', '仓库 · 大木箱', warehouseHtml());
   });
   body.querySelectorAll('[data-wh-page]').forEach(el => el.onclick = () => {
     G.player.whPage = +el.dataset.whPage;
@@ -5041,6 +5095,7 @@ function mountSound(key) {
 }
 
 function findItem(id) {
+  if (!id) return null;
   const p = G.player;
   for (const s in p.equip) if (p.equip[s] && p.equip[s].id === id) return p.equip[s];
   const inBag = p.bag.find(x => x.id === id);

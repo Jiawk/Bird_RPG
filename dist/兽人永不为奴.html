@@ -4033,13 +4033,15 @@ DATA.expForLevel = (lv) => {
   const n29 = Math.round(b0 * Math.pow(DATA.EXP_TAIL_MUL, 29 - (DATA.EXP_TAIL_FROM - 1)));
   if (lv < 60) return Math.round(n29 * Math.pow(DATA.EXP_GEOM_MUL, lv - 29));
 
-  // 60~119：每级经验需求 = 预计日收益 × 该级预计挂机天数。
-  // 模型按每十级日收益翻倍、每级挂机天数增长 6.71% 估算。
-  const n59 = Math.round(n29 * Math.pow(DATA.EXP_GEOM_MUL, 30));
-  const I60 = 3310000000;         // 60 级一天的实测经验收益（2.3M/分钟 × 1440 ≈ 3.31B）
-  const D60 = 0.35;               // 60→61 的基准天数
-  const RATE = 1.06710;           // 每级天数 ×1.0671 → 50 级后 ×25.71
-  const need = I60 * Math.pow(2, (lv - 60) / 10) * D60 * Math.pow(RATE, lv - 60);
+  /* 60~119：按「地狱难度挂机时长」定标
+     60-70 每级 1 小时、70-80 每级 2 小时、80-90 每级 3 小时……每档 +1 小时。
+     收益按每 10 级翻倍估算（I60 = 2.3M/分钟 的地狱实测收益）。 */
+  const I60_HOUR = 2.3e6 * 60;            // 60 级地狱一小时收益 ≈ 1.38e8
+  const band = Math.floor((lv - 60) / 10); // 0=60-69, 1=70-79 ...
+  const hours = band + 1;                  // 每级需要的挂机小时数
+  const income = I60_HOUR * Math.pow(2, band);
+  const need = income * hours;
+  const n59 = Math.round(n29 * Math.pow(DATA.EXP_GEOM_MUL, 30));   // 59→60 的需求，保证不倒退
   return Math.round(Math.max(n59, need));
 };
 

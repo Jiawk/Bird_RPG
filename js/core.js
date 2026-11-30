@@ -1794,6 +1794,7 @@ function soulBonus(p) {
   if (!p) return out;
   const st = soulEnsure(p);
   DATA.SOULS.forEach(sd => {
+    if (typeof soulOwned === 'function' && !soulOwned(p, sd.key)) return;
     const lv = Math.max(0, Math.min(DATA.SOUL_TIERS, st[sd.key] || 0));
     if (!lv) return;
     out.total += lv;
@@ -1809,10 +1810,50 @@ function soulBonus(p) {
   return out;
 }
 
+/* ---------- 魂器获得 ---------- */
+function soulOwnedEnsure(p) {
+  if (!Array.isArray(p.soulsOwned)) p.soulsOwned = [];
+  return p.soulsOwned;
+}
+function soulOwned(p, key) { return soulOwnedEnsure(p).includes(key); }
+function soulGrant(p, key) {
+  const sd = DATA.SOULS.find(x => x.key === key);
+  if (!sd) return { ok:false, msg:'没有这件魂器' };
+  if (soulOwned(p, key)) return { ok:false, msg:'已经拥有' };
+  soulOwnedEnsure(p).push(key);
+  return { ok:true, soul: sd };
+}
+/* 死灵刀：10 个碎片合成 */
+function soulCraft(p) {
+  const key = DATA.SOUL_BY_FRAGMENT;
+  if (soulOwned(p, key)) return { ok:false, msg:'已经拥有死灵刀' };
+  const need = DATA.SOUL_FRAGMENT_COST;
+  const have = p.materials.soulShard || 0;
+  if (have < need) return { ok:false, msg:`碎片不足（${have}/${need}）` };
+  p.materials.soulShard = have - need;
+  soulOwnedEnsure(p).push(key);
+  return { ok:true, key };
+}
+/* 兑换码 */
+function redeemSoulCode(p, raw) {
+  const code = String(raw || '').trim().toUpperCase();
+  if (!code) return { ok:false, msg:'请输入兑换码' };
+  const key = DATA.SOUL_CODE_MAP[code];
+  if (!key) return { ok:false, msg:'兑换码无效' };
+  const sd = DATA.SOULS.find(x => x.key === key);
+  if (soulOwned(p, key)) return { ok:false, msg:`已经拥有【${sd.name}】` };
+  const used = p.soulCodesUsed || (p.soulCodesUsed = []);
+  if (used.includes(code)) return { ok:false, msg:'这个兑换码已经用过了' };
+  used.push(code);
+  soulOwnedEnsure(p).push(key);
+  return { ok:true, key, soul: sd };
+}
+
 /* 进阶一件魂器 */
 function soulUpgrade(p, key) {
   const sd = DATA.SOULS.find(x => x.key === key);
   if (!sd) return { ok:false, msg:'没有这件魂器' };
+  if (!soulOwned(p, key)) return { ok:false, msg:'还没有获得这件魂器' };
   const lv = soulLevel(p, key);
   if (lv >= DATA.SOUL_TIERS) return { ok:false, msg:'已经满阶' };
   const cost = DATA.soulCost(lv + 1);

@@ -21,9 +21,9 @@ const RING_IDX = {
   ring_cleave:24, ring_drop:25, ring_gather:26
 };
 const MAT_IDX = { iron:27, mithril:28, scale:29, shard:30, stone:31, protect:32, skillT:33, breakT:34, bossToken:35,
-  talentStone:37, sourceCrystal:38, petRein:44, soulEner:45 };
+  talentStone:37, sourceCrystal:38, petRein:44, soulEner:45, soulShard:46 };
 const TALENT_IDX = { soulPoison:39, recovery:40, execute:41, revive:42 };
-const EQUIP_COUNT = 46;
+const EQUIP_COUNT = 47;
 const BOOK_IDX = 36;
 const POTION_IDX  = { hp:18, mp:19 };
 
@@ -2393,6 +2393,20 @@ function doLottery(times) {
         logMsg(`🎁 抽中坐骑：${z.name}`, 'level');
         bigAnnounce('✦ 抽中稀有坐骑 · ' + z.name.replace('坐骑 · ', ''), z.color);
       }
+    } else if (z.kind === 'soul') {
+      const r = soulGrant(p, z.key);
+      const sd = DATA.SOULS.find(x => x.key === z.key);
+      if (r.ok) {
+        got.push({ id: z.id, name: z.name, color: z.color, ok: true, big: true });
+        logMsg(`🎁 抽中魂器：${sd.name}`, 'level');
+        bigAnnounce('✦ 抽中魂器 · ' + sd.name, z.color || '#6fe0b0');
+        if (typeof Sfx !== 'undefined') Sfx.play('success');
+      } else {
+        const en = z.dupSoulEner || 10;
+        p.materials.soulEner = (p.materials.soulEner || 0) + en;
+        got.push({ id: z.id, name: z.name + `（重复）→ 魂能×${en}`, color: z.color, ok: true, big: true });
+        logMsg(`🎁 抽中重复魂器，兑换为魂能 ×${en}`, 'level');
+      }
     } else if (z.kind === 'pet') {
       const st = battlePetEnsure(p);
       const isNew = !st.owned.includes(z.key);
@@ -3585,49 +3599,73 @@ function codexBonusState(p, room) {
 
 
 /* ---------------- 魂器 ---------------- */
+function soulHowTo(key) {
+  if (key === DATA.SOUL_BY_LOTTERY) return '抽奖专员 · 李准（0.5%）';
+  if (key === DATA.SOUL_BY_FRAGMENT) return `魂器碎片 ×${DATA.SOUL_FRAGMENT_COST}（BOSS 掉落）`;
+  return '兑换码输入（SOL-XXX-XXXX）';
+}
+
 function soulHtml() {
   const p = G.player;
   const st = soulEnsure(p);
   const ener = p.materials.soulEner || 0;
+  const shard = p.materials.soulShard || 0;
   const sel = (G._soulSel && DATA.SOULS.some(x => x.key === G._soulSel)) ? G._soulSel : DATA.SOULS[0].key;
   const sd = DATA.SOULS.find(x => x.key === sel) || DATA.SOULS[0];
-  const lv = soulLevel(p, sd.key);
-  const maxed = lv >= DATA.SOUL_TIERS;
+  const owned = soulOwned(p, sd.key);
+  const lv = owned ? soulLevel(p, sd.key) : 0;
+  const maxed = owned && lv >= DATA.SOUL_TIERS;
   const cur = DATA.soulValue(sd.stat, lv);
   const next = maxed ? cur : DATA.soulValue(sd.stat, lv + 1);
-  const cost = maxed ? null : DATA.soulCost(lv + 1);
+  const cost = (owned && !maxed) ? DATA.soulCost(lv + 1) : null;
   const canUp = !!cost && ener >= cost.ener && (p.gold || 0) >= cost.gold;
   const fmtVal = v => {
-    if (sd.stat === 'crit') return '+' + (v * 100).toFixed(1) + '%';
-    if (sd.stat === 'as') return '+' + (v * 100).toFixed(1) + '%';
-    if (sd.stat === 'lifesteal') return '+' + (v * 100).toFixed(1) + '%';
-    if (sd.stat === 'critDmg') return '+' + (v * 100).toFixed(0) + '%';
+    if (sd.stat === 'crit' || sd.stat === 'as' || sd.stat === 'lifesteal') return '+' + (v * 100).toFixed(1) + '%';
     return '+' + (v * 100).toFixed(0) + '%';
   };
   const statName = { atk:'攻击', hp:'生命上限', armor:'护甲', as:'攻击速度', crit:'暴击率', critDmg:'暴击伤害', lifesteal:'吸血' };
+  const ownedN = DATA.SOULS.filter(x => soulOwned(p, x.key)).length;
 
   let html = `<div class="sl-wrap">
-    <div class="sl-list">`;
+    <div class="sl-list">
+      <div class="sl-list-h">魂器 ${ownedN}/${DATA.SOULS.length}</div>`;
   DATA.SOULS.forEach(x => {
-    const l = soulLevel(p, x.key);
-    html += `<div class="sl-item${x.key === sel ? ' on' : ''}" data-soul-sel="${x.key}"
-        style="border-color:${l ? x.color + 'aa' : '#3a3123'}">
-      <div class="sl-ic" style="background-position:${x.idx * 100 / 6}% 0"></div>
-      <div class="sl-nm" style="color:${l ? x.color : '#8f8570'}">${x.name}</div>
-      <div class="sl-lv">${l ? 'Lv.' + l : '未激活'}</div>
+    const own = soulOwned(p, x.key);
+    const l = own ? soulLevel(p, x.key) : 0;
+    html += `<div class="sl-item${x.key === sel ? ' on' : ''}${own ? '' : ' lock'}" data-soul-sel="${x.key}"
+        style="border-color:${own ? (l ? x.color + 'aa' : '#6a5a3a') : '#2e2820'}">
+      <div class="sl-ic" style="background-position:${x.idx * 100 / 6}% 0;${own ? '' : 'filter:grayscale(1) brightness(.55)'}"></div>
+      <div class="sl-nm" style="color:${own ? (l ? x.color : '#c9bfa6') : '#6b6558'}">${x.name}</div>
+      <div class="sl-lv">${!own ? '未获得' : (l ? 'Lv.' + l : '待激活')}</div>
     </div>`;
   });
   html += `</div><div class="sl-main">
     <div class="sl-head">
-      <div class="sl-art" style="background-position:${sd.idx * 100 / 6}% 0;border-color:${sd.color}88"></div>
+      <div class="sl-art" style="background-position:${sd.idx * 100 / 6}% 0;border-color:${sd.color}88;${owned ? '' : 'filter:grayscale(1) brightness(.55)'}"></div>
       <div class="sl-info">
-        <div class="sl-title" style="color:${sd.color}">${sd.name}</div>
+        <div class="sl-title" style="color:${owned ? sd.color : '#8f8570'}">${sd.name}
+          ${owned ? '' : '<span class="sl-lock">未获得</span>'}</div>
         <div class="sl-desc">${sd.desc}</div>
-        <div class="sl-ener">魂能 <b>${ener}</b>　金币 <b>${fmt(p.gold || 0)}</b></div>
+        <div class="sl-ener">魂能 <b>${ener}</b>　魂器碎片 <b>${shard}</b>　金币 <b>${fmt(p.gold || 0)}</b></div>
       </div>
       <div class="sl-lvbig">Lv.<b>${lv}</b><span>/${DATA.SOUL_TIERS}</span></div>
-    </div>
-    <div class="sl-grid">
+    </div>`;
+
+  if (!owned) {
+    html += `<div class="sl-get">
+      <div class="sl-get-t">获取方式</div>
+      <div class="sl-get-v">${soulHowTo(sd.key)}</div>`;
+    if (sd.key === DATA.SOUL_BY_FRAGMENT) {
+      const can = shard >= DATA.SOUL_FRAGMENT_COST;
+      html += `<div class="sl-get-bar"><i style="width:${Math.min(100, shard / DATA.SOUL_FRAGMENT_COST * 100)}%"></i></div>
+        <div class="sl-get-n">碎片 ${shard} / ${DATA.SOUL_FRAGMENT_COST}</div>
+        <button class="sl-btn${can ? '' : ' off'}" data-soul-craft="1" ${can ? '' : 'disabled'}>碎片合成</button>`;
+    } else if (sd.key === DATA.SOUL_BY_LOTTERY) {
+      html += `<div class="sl-get-n">去「抽奖专员 · 李准」抽奖，重复获得会给魂能 ×10</div>`;
+    }
+    html += `</div>`;
+  } else {
+    html += `<div class="sl-grid">
       <div class="sl-box"><div class="sb-t">当前属性</div><div class="sb-v">${statName[sd.stat]} <b>${fmtVal(cur)}</b></div></div>
       <div class="sl-box next"><div class="sb-t">下一阶</div><div class="sb-v">${maxed ? '已满阶' : statName[sd.stat] + ' <b>' + fmtVal(next) + '</b>'}</div></div>
     </div>
@@ -3637,12 +3675,19 @@ function soulHtml() {
       <div class="sl-cost">${maxed ? '该魂器已满阶' : `进阶消耗　魂能 <b>${cost.ener}</b>　金币 <b>${fmt(cost.gold)}</b>`}</div>
       <button class="sl-btn${canUp ? '' : ' off'}" data-soul-up="${sd.key}" ${canUp ? '' : 'disabled'}>
         ${maxed ? '已满阶' : (lv === 0 ? '激 活' : '进 阶')}</button>
-    </div>
-    <div class="sl-tip">魂器加成永久生效，全部 7 件可同时装备；魂能由 BOSS 掉落。</div>
+    </div>`;
+  }
+
+  // 兑换码
+  html += `<div class="sl-code">
+    <input id="soulCodeInput" class="pc-input" type="text" maxlength="16" autocomplete="off"
+      spellcheck="false" placeholder="输入魂器兑换码，如 SOL-SPR-RBEC">
+    <button class="pc-btn" data-soul-code="1">兑换</button>
+  </div>
+  <div class="sl-tip">魂器加成永久生效；魂能由 BOSS 掉落，魂器碎片同样来自 BOSS。</div>
   </div></div>`;
   return html;
 }
-
 
 /* ---------------- 宝石：合成 / 转化 ---------------- */
 function gemMergeHtml() {
@@ -5304,6 +5349,28 @@ function mountSound(key) {
   body.querySelectorAll('[data-tower-start]').forEach(b => b.onclick = () => enterTower(+b.dataset.towerStart));
   body.querySelectorAll('[data-soul-sel]').forEach(b => b.onclick = () => {
     G._soulSel = b.dataset.soulSel;
+    openModal('soul', '魂器', soulHtml());
+  });
+  body.querySelectorAll('[data-soul-craft]').forEach(b => b.onclick = () => {
+    const r = soulCraft(G.player);
+    if (!r.ok) { toast(r.msg); return; }
+    const sd = DATA.SOULS.find(x => x.key === r.key);
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    bigAnnounce('魂器合成 · ' + sd.name, sd.color);
+    toast(`获得魂器「${sd.name}」`);
+    G._soulSel = r.key;
+    saveGame();
+    openModal('soul', '魂器', soulHtml());
+  });
+  body.querySelectorAll('[data-soul-code]').forEach(b => b.onclick = () => {
+    const inp = document.getElementById('soulCodeInput');
+    const r = redeemSoulCode(G.player, inp ? inp.value : '');
+    if (!r.ok) { toast(r.msg); return; }
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    bigAnnounce('✦ 获得魂器 · ' + r.soul.name, r.soul.color);
+    toast(`兑换成功：${r.soul.name}`);
+    G._soulSel = r.key;
+    saveGame();
     openModal('soul', '魂器', soulHtml());
   });
   body.querySelectorAll('[data-soul-up]').forEach(b => b.onclick = () => {

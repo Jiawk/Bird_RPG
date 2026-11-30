@@ -759,6 +759,13 @@ function dropLoot(m) {
       p.materials.soulEner = (p.materials.soulEner || 0) + n;
       push({ type:'mat', mat:'soulEner', amount:n, color:'#8ad4ff', label:'魂能×' + n });
     }
+    // 魂器碎片：按难度 1% / 2% / 3%
+    const _shardRate = (DATA.SOUL_SHARD_DROP && DATA.SOUL_SHARD_DROP[G.diff || 'normal']) || 0.01;
+    if (Math.random() < _shardRate) {
+      const n = 1;
+      p.materials.soulShard = (p.materials.soulShard || 0) + n;
+      push({ type:'mat', mat:'soulShard', amount:n, color:'#b0e4ff', label:'魂器碎片×' + n });
+    }
     const _reinRate = (DATA.PET_REIN_DROP && DATA.PET_REIN_DROP[G.diff || 'normal'])
       || (DATA.TALENT_DROP.petRein || 0.01);
     if (Math.random() < _reinRate) {

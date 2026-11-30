@@ -378,6 +378,9 @@ DATA.MATERIALS = {
   protect:{name:'强化保护券', color:'#4a9eff', icon:'◇',
     desc:'强化失败时保护装备不掉级。所需数量随等级提升，成功率提高 50%。',
     use:'锻造台（按 T 打开）→ 装备强化 → 勾选「使用保护券」'},
+  soulShard:{name:'魂器碎片', color:'#b0e4ff', icon:'◈',
+    desc:'BOSS 掉落的魂器碎片，10 个可合成「死灵刀」。',
+    use:'右上角「魂器」→ 死灵刀 → 碎片合成'},
   soulEner:{name:'魂能', color:'#8ad4ff', icon:'✦',
     desc:'魂器进阶用的精华，只有 BOSS 才会掉落。',
     use:'右上角「魂器」→ 选择魂器 → 进阶'},
@@ -569,6 +572,8 @@ DATA.LOTTERY = {
       key:'spectralwolf', dupCrystal:1, desc:'稀有坐骑；重复获得自动兑换为 源晶 ×1' },
     { id:'mountdragon', short:'多彩巨龙', icon:'🐲', name:'坐骑 · 多彩巨龙', prob:0.0005, color:'#ff9a2e', kind:'mount',
       key:'dragon', dupCrystal:2, desc:'稀有坐骑；重复获得自动兑换为 源晶 ×2' },
+    { id:'soulArmilla', short:'浑天仪', icon:'◉', name:'魂器 · 浑天仪', prob:0.005, color:'#6fe0b0', kind:'soul',
+      key:'armilla', dupSoulEner:10, desc:'魂器「浑天仪」；重复获得自动兑换为 魂能 ×10' },
     { id:'petvoid', short:'虚空幼崽', icon:'🐾', name:'宠物 · 虚空幼崽', prob:0.001, color:'#c08cff', kind:'pet',
       key:'voidling', desc:'唯一宠物来源；重复获得自动兑换为 宠物缰绳 ×2' },
     { id:'token100', short:'凭证100', icon:'⬢', name:'BOSS击杀凭证 ×100', prob:0.05, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:100 },
@@ -1332,3 +1337,42 @@ DATA.soulCost = (lv) => ({
 });
 /* BOSS 掉魂能 */
 DATA.SOUL_DROP = 0.020;
+
+/* ---------- 魂器获取方式 ---------- */
+/* armilla 浑天仪：抽奖 0.5%（重复给魂能 10）
+   blade   死灵刀：10 个魂器碎片合成
+   其余 5 件：兑换码（后续签到等活动开放） */
+DATA.SOUL_FRAGMENT_COST = 10;
+DATA.SOUL_BY_LOTTERY = 'armilla';
+DATA.SOUL_BY_FRAGMENT = 'blade';
+/* 魂器碎片：按难度 1% / 2% / 3%（和宠物缰绳同一套规则） */
+DATA.SOUL_SHARD_DROP = { normal: 0.01, hard: 0.02, hell: 0.03 };
+
+/* 兑换码：5 件魂器 × 10 个，格式 SOL-XXX-XXXX */
+DATA.SOUL_CODES = (function () {
+  const LET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 去掉易混淆的 I O 0 1
+  const TAG = { spear:'SPR', wood:'WOD', vase:'VAS', feather:'FTH', scythe:'SCY' };
+  const seen = new Set();
+  const out = {};
+  let seed = 20261130;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  ['spear','wood','vase','feather','scythe'].forEach(k => {
+    const list = [];
+    while (list.length < 10) {
+      let seg = '';
+      for (let j = 0; j < 4; j++) seg += LET[Math.floor(rnd() * LET.length)];
+      const code = 'SOL-' + TAG[k] + '-' + seg;
+      if (seen.has(code)) continue;
+      seen.add(code);
+      list.push(code);
+    }
+    out[k] = list;
+  });
+  return out;
+})();
+/* 码 → 魂器 key */
+DATA.SOUL_CODE_MAP = (function () {
+  const m = {};
+  for (const k in DATA.SOUL_CODES) DATA.SOUL_CODES[k].forEach(c => { m[c] = k; });
+  return m;
+})();

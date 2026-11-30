@@ -424,7 +424,11 @@ const BEAST_PRESET = {
   panther:  { neck:9,  headR:7.5,ear:'round', horn:null,   tail:'long', legs:4, bodyL:23, bodyH:9,   legLen:22, color:'#6ff0d8', deep:'rgba(12,58,54,.97)', size:64 },
   turtle:   { neck:7,  headR:6.0,ear:'none',  horn:null,   tail:'short',legs:4, bodyL:22, bodyH:13,  legLen:9,  color:'#c8b48a', deep:'rgba(48,40,26,.97)', shell:true, size:62 },
   phoenix:  { bird:true, neck:19, headR:6, ear:'crest', horn:null, tail:'plume', legs:2, bodyL:14, bodyH:8.5, legLen:18, color:'#ffb04a', deep:'rgba(84,32,10,.97)', wings:true, size:84 },
-  voidling: { neck:8,  headR:9,  ear:'point', horn:'twin',  tail:'wisp', legs:0, bodyL:14, bodyH:14,  legLen:0,  color:'#c08cff', deep:'rgba(38,18,64,.97)', float:true, size:70 }
+  voidling: { neck:8,  headR:9,  ear:'point', horn:'twin',  tail:'wisp', legs:0, bodyL:14, bodyH:14,  legLen:0,  color:'#c08cff', deep:'rgba(38,18,64,.97)', float:true, size:70 },
+  dragon:   { neck:18, headR:7,  ear:'none',  horn:'twin',  tail:'long', legs:4, bodyL:20, bodyH:10,  legLen:26, color:'#7fe0a8', deep:'rgba(16,54,40,.97)', wings:true, size:76 },
+  slime:    { shape:'blob', color:'#b9b09a', deep:'rgba(52,46,34,.97)', size:64 },
+  mushroom: { shape:'mushroom', color:'#9aef7a', deep:'rgba(26,58,30,.97)', size:66 },
+  shadow:   { neck:9,  headR:7.5,ear:'round', horn:null,   tail:'long', legs:4, bodyL:22, bodyH:8.5, legLen:23, color:'#b06aff', deep:'rgba(34,16,52,.97)', size:66 }
 };
 
 function drawBeast(kind, gx, gy, t, rushing, facing, sw, sh, ctx) {
@@ -437,6 +441,60 @@ function drawBeast(kind, gx, gy, t, rushing, facing, sw, sh, ctx) {
   C.save();
   C.translate(gx, gy);
   C.scale(facing * S, S);
+
+  // ---- 果冻体（史莱姆） ----
+  if (P.shape === 'blob') {
+    const squash = 1 + Math.sin(t * (rushing ? 14 : 7)) * 0.06;
+    const R = 17;
+    C.shadowColor = RIM; C.shadowBlur = 10;
+    C.fillStyle = FILL;
+    C.beginPath(); C.ellipse(0, -R * squash, R, R * 0.82 * squash, 0, 0, 6.283); C.fill();
+    C.shadowBlur = 0;
+    C.strokeStyle = RIM; C.lineWidth = 1.8;
+    C.beginPath(); C.ellipse(0, -R * squash, R, R * 0.82 * squash, 0, 0, 6.283); C.stroke();
+    // 高光
+    C.globalAlpha = .35; C.fillStyle = '#fff';
+    C.beginPath(); C.ellipse(-5, -R * squash - 5, 4, 3, -0.4, 0, 6.283); C.fill();
+    C.globalAlpha = 1;
+    // 眼
+    C.fillStyle = '#eafeff'; C.shadowColor = RIM; C.shadowBlur = 9;
+    C.beginPath(); C.ellipse(4, -R * squash + 1, 2.6, 1.9, 0, 0, 6.283); C.fill();
+    C.beginPath(); C.ellipse(10, -R * squash + 1, 2.6, 1.9, 0, 0, 6.283); C.fill();
+    C.shadowBlur = 0;
+    C.restore();
+    return;
+  }
+  // ---- 蘑菇体 ----
+  if (P.shape === 'mushroom') {
+    const bobM = Math.sin(t * (rushing ? 12 : 6)) * 1.5;
+    // 菌柄
+    C.fillStyle = 'rgba(226,220,196,.95)';
+    C.beginPath();
+    C.moveTo(-5, -6 + bobM); C.lineTo(5, -6 + bobM);
+    C.lineTo(4, -20 + bobM); C.lineTo(-4, -20 + bobM);
+    C.closePath(); C.fill();
+    // 菌盖
+    C.shadowColor = RIM; C.shadowBlur = 10;
+    C.fillStyle = FILL;
+    C.beginPath(); C.ellipse(0, -22 + bobM, 18, 12, 0, Math.PI, 0); C.fill();
+    C.beginPath(); C.ellipse(0, -22 + bobM, 18, 4, 0, 0, 6.283); C.fill();
+    C.shadowBlur = 0;
+    C.strokeStyle = RIM; C.lineWidth = 1.8;
+    C.beginPath(); C.ellipse(0, -22 + bobM, 18, 12, 0, Math.PI, 0); C.stroke();
+    // 斑点
+    C.globalAlpha = .8; C.fillStyle = '#eaffd8';
+    [[-9, -27], [2, -30], [10, -25]].forEach(([x, y]) => {
+      C.beginPath(); C.arc(x, y + bobM, 2.4, 0, 6.283); C.fill();
+    });
+    C.globalAlpha = 1;
+    // 眼（长在菌柄上）
+    C.fillStyle = '#eafeff'; C.shadowColor = RIM; C.shadowBlur = 9;
+    C.beginPath(); C.ellipse(-2, -13 + bobM, 2.2, 1.7, 0, 0, 6.283); C.fill();
+    C.beginPath(); C.ellipse(3, -13 + bobM, 2.2, 1.7, 0, 0, 6.283); C.fill();
+    C.shadowBlur = 0;
+    C.restore();
+    return;
+  }
 
   const legX = [-P.bodyL * 0.62, -P.bodyL * 0.3, P.bodyL * 0.42, P.bodyL * 0.72];
   const backY = -P.legLen - P.bodyH * 0.4;

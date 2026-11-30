@@ -759,7 +759,9 @@ function dropLoot(m) {
       p.materials.soulEner = (p.materials.soulEner || 0) + n;
       push({ type:'mat', mat:'soulEner', amount:n, color:'#8ad4ff', label:'魂能×' + n });
     }
-    if (DATA.TALENT_DROP.petRein && Math.random() < DATA.TALENT_DROP.petRein * dropMul) {
+    const _reinRate = (DATA.PET_REIN_DROP && DATA.PET_REIN_DROP[G.diff || 'normal'])
+      || (DATA.TALENT_DROP.petRein || 0.01);
+    if (Math.random() < _reinRate) {
       const n = 1;
       p.materials.petRein = (p.materials.petRein || 0) + n;
       push({ type:'mat', mat:'petRein', amount:n, color:'#c8a26a', label:'宠物缰绳×' + n });

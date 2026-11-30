@@ -153,6 +153,10 @@ function recalcStats(p) {
     }
   }
 
+  // 宝石：已镶嵌的加成
+  const GEMB = (typeof gemBonus === 'function') ? gemBonus(p) : { atk:0, spell:0, armor:0, crit:0, as:0, cdr:0, all:0 };
+  if (GEMB.all) { A.str += GEMB.all; A.agi += GEMB.all; A.int += GEMB.all; }
+
   // 魂器：永久加成
   const SLB = (typeof soulBonus === 'function') ? soulBonus(p) : { atkPct:0, hpPct:0, armorPct:0, asPct:0, crit:0, critDmg:0, lifesteal:0 };
 
@@ -216,7 +220,7 @@ function recalcStats(p) {
   if (HL.int) { A.int += HL.int; }
   if (HL.vit) { A.vit += HL.vit; }
 
-  const armor = (cls.base.armor + (p.level - 1) * cls.growth.armor + eq.armor + (HL.armor || 0)) * (1 + (CXB.armorPct || 0) + (SLB.armorPct || 0));
+  const armor = (cls.base.armor + (p.level - 1) * cls.growth.armor + eq.armor + (HL.armor || 0) + (GEMB.armor || 0)) * (1 + (CXB.armorPct || 0) + (SLB.armorPct || 0));
   const dr = armor / (armor + 1000 + p.level * 50) + (bonus.dr || 0);
 
   const baseHp = cls.base.hp + (p.level - 1) * cls.growth.hp + A.vit * 6 + p.level * 10;
@@ -229,13 +233,13 @@ function recalcStats(p) {
     A,
     hpMax: Math.floor((baseHp * (1 + pas.hpPct) + eq.hp + (HL.hp || 0)) * (1 + (bf.hpPct || 0) + (CXB.hpPct || 0) + (SLB.hpPct || 0))),
     mpMax: Math.floor(baseMp + eq.mp * MP_EQ_MUL + (HL.mp || 0) * MP_HL_MUL),
-    power: (power + (HL.atk || 0) + (isMagic ? (HL.spell || 0) : 0)) * (1 + berserk) * (1 + (CXB.atkPct || 0) + (SLB.atkPct || 0)),
+    power: (power + (HL.atk || 0) + (GEMB.atk || 0) + (isMagic ? ((HL.spell || 0) + (GEMB.spell || 0)) : 0)) * (1 + berserk) * (1 + (CXB.atkPct || 0) + (SLB.atkPct || 0)),
     isMagic,
     skillMul: 1 + SB.skillDmg,
     weaponBonus, weaponFx, wtype: wpn ? wpn.wtype : null,
     setBonus: SB,
-    as: cls.base.as * (1 + A.agi / 500) * (1 + pas.asPct + bf.asPct + (HL.as || 0) + (SLB.asPct || 0)),
-    crit: clamp(0.05 + A.agi / 2000 + eq.crit + pas.crit + (bonus.crit || 0) + (HL.crit || 0) + (SLB.crit || 0), 0, 0.6),
+    as: cls.base.as * (1 + A.agi / 500) * (1 + pas.asPct + bf.asPct + (HL.as || 0) + (SLB.asPct || 0) + (GEMB.as || 0)),
+    crit: clamp(0.05 + A.agi / 2000 + eq.crit + pas.crit + (bonus.crit || 0) + (HL.crit || 0) + (SLB.crit || 0) + (GEMB.crit || 0), 0, 0.6),
     critDmg: 1.5 + eq.critDmg + pas.critDmg + RFX.critDmg + (HL.critDmg || 0) + (SLB.critDmg || 0),
     dodge: clamp(A.agi / 3000 + eq.dodge, 0, 0.3),
     armor: armor + (AURA.armor || 0),
@@ -244,7 +248,7 @@ function recalcStats(p) {
                + ((AURA.lifesteal && (p.cls === 'warrior' || p.cls === 'assassin')) ? AURA.lifesteal : 0),
     finalDmg: (RSET.finalDmg || 0),
     skillDmg: (eq.skillDmg || 0) + (HL.skillDmg || 0) + ((hltActive(p) && hltActive(p).skillDmgExtra) || 0),
-    cdr: Math.min(0.6, (eq.cdr || 0) + (HL.cdr || 0)),
+    cdr: Math.min(0.6, (eq.cdr || 0) + (HL.cdr || 0) + (GEMB.cdr || 0)),
     heirloom: p.heirloom && p.heirloom.active ? p.heirloom.active : null,
     relicSetCount: RSET.count,
     relicPct,
@@ -1655,6 +1659,115 @@ function migrateBattlePets(p) {
   }
 }
 
+
+
+/* ================= 宝石 ================= */
+function gemEnsure(p) {
+  if (!p.gems || typeof p.gems !== 'object') p.gems = {};
+  return p.gems;
+}
+function gemKey(color, lv) { return color + lv; }
+function gemCount(p, color, lv) { return gemEnsure(p)[gemKey(color, lv)] || 0; }
+function gemAdd(p, color, lv, n) {
+  const g = gemEnsure(p);
+  const k = gemKey(color, Math.max(1, Math.min(DATA.GEM_MAX, lv)));
+  g[k] = (g[k] || 0) + (n || 1);
+}
+function gemTake(p, color, lv, n) {
+  const g = gemEnsure(p);
+  const k = gemKey(color, lv);
+  const have = g[k] || 0;
+  if (have < n) return false;
+  g[k] = have - n;
+  if (g[k] <= 0) delete g[k];
+  return true;
+}
+
+/* 装备槽开孔与镶嵌：按「槽位」存，不跟装备走 */
+function socketEnsure(p) {
+  if (!p.sockets || typeof p.sockets !== 'object') p.sockets = {};
+  if (!p.socketGems || typeof p.socketGems !== 'object') p.socketGems = {};
+  return p;
+}
+function socketCount(p, slot) {
+  socketEnsure(p);
+  return Math.max(0, Math.min(DATA.GEM_SOCKET_MAX, p.sockets[slot] || 0));
+}
+function socketGemAt(p, slot, idx) {
+  socketEnsure(p);
+  const arr = p.socketGems[slot] || [];
+  return arr[idx] || null;
+}
+/* 开孔：1 源晶 1 孔，每槽最多 2 孔 */
+function openSocket(p, slot) {
+  socketEnsure(p);
+  const cur = socketCount(p, slot);
+  if (cur >= DATA.GEM_SOCKET_MAX) return { ok:false, msg:'该装备槽已开满 2 孔' };
+  const crystal = p.materials.sourceCrystal || 0;
+  if (crystal < 1) return { ok:false, msg:'源晶不足（开 1 孔需要 1 个源晶）' };
+  p.materials.sourceCrystal = crystal - 1;
+  p.sockets[slot] = cur + 1;
+  return { ok:true, sockets: cur + 1 };
+}
+/* 镶嵌 / 替换 */
+function socketGem(p, slot, idx, color, lv) {
+  socketEnsure(p);
+  const n = socketCount(p, slot);
+  if (idx < 0 || idx >= n) return { ok:false, msg:'这个孔还没开' };
+  if (!gemTake(p, color, lv, 1)) return { ok:false, msg:'背包里没有这颗宝石' };
+  const arr = p.socketGems[slot] || (p.socketGems[slot] = []);
+  const old = arr[idx];
+  arr[idx] = { color, lv };
+  if (old) gemAdd(p, old.color, old.lv, 1);   // 换下的宝石退回背包
+  recalcStats(p);
+  return { ok:true, replaced: old || null };
+}
+/* 取下 */
+function unsocketGem(p, slot, idx) {
+  socketEnsure(p);
+  const arr = p.socketGems[slot] || [];
+  const g = arr[idx];
+  if (!g) return { ok:false, msg:'这个孔是空的' };
+  arr[idx] = null;
+  gemAdd(p, g.color, g.lv, 1);
+  recalcStats(p);
+  return { ok:true, gem: g };
+}
+/* 合成：3 颗同级 + 金币 → 1 颗高一级 */
+function mergeGems(p, color, lv) {
+  if (lv >= DATA.GEM_MAX) return { ok:false, msg:'已经是最高级' };
+  if (gemCount(p, color, lv) < 3) return { ok:false, msg:'需要 3 颗同级宝石' };
+  const cost = DATA.gemMergeCost(lv);
+  if ((p.gold || 0) < cost) return { ok:false, msg:`金币不足（需 ${cost.toLocaleString()}）` };
+  gemTake(p, color, lv, 3);
+  p.gold -= cost;
+  if (typeof ensureGold === 'function') ensureGold(p);
+  gemAdd(p, color, lv + 1, 1);
+  return { ok:true, lv: lv + 1, cost };
+}
+/* 全部已镶嵌宝石的加成 */
+function gemBonus(p) {
+  const out = { atk:0, spell:0, armor:0, crit:0, as:0, cdr:0, all:0, count:0 };
+  if (!p) return out;
+  socketEnsure(p);
+  for (const slot in p.socketGems) {
+    (p.socketGems[slot] || []).forEach(g => {
+      if (!g) return;
+      const c = DATA.GEM_COLOR_BY_KEY[g.color];
+      if (!c) return;
+      out.count++;
+      const v = DATA.gemValue(g.color, g.lv);
+      if (c.stat === 'crit') out.crit += v / 100;
+      else if (c.stat === 'as') out.as += v / 100;
+      else if (c.stat === 'cdr') out.cdr += v / 100;
+      else if (c.stat === 'all') out.all += v;
+      else if (c.stat === 'spell') out.spell += v;
+      else if (c.stat === 'armor') out.armor += v;
+      else if (c.stat === 'atk') out.atk += v;
+    });
+  }
+  return out;
+}
 
 /* ================= 魂器 ================= */
 function soulEnsure(p) {

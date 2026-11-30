@@ -916,6 +916,8 @@ function handleCommand(act) {
     case 'holytownback': interactNPC({ kind:'holytownback' }); break;
     case 'quest': toggleModal('quest', '任务官 · 黄仁勋', questHtml); break;
     case 'craft': toggleModal('craft', '锻造台', craftHtml); break;
+    case 'gemmerge': toggleModal('gemmerge', '宝石合成', gemMergeHtml); break;
+    case 'gemsocket': toggleModal('gemsocket', '宝石镶嵌', gemSocketHtml); break;
     case 'warehouse':
       if (!isModalOpen('warehouse') && typeof Sfx !== 'undefined') Sfx.play('warehouse');
       toggleModal('warehouse', '仓库 · 大木箱', warehouseHtml); break;
@@ -3638,6 +3640,118 @@ function soulHtml() {
   return html;
 }
 
+
+/* ---------------- 宝石：合成 ---------------- */
+function gemMergeHtml() {
+  const p = G.player;
+  gemEnsure(p);
+  const rows = [];
+  DATA.GEM_COLORS.forEach(c => {
+    for (let lv = 1; lv <= DATA.GEM_MAX; lv++) {
+      const n = gemCount(p, c.key, lv);
+      if (n > 0) rows.push({ c, lv, n });
+    }
+  });
+  let html = `<div class="gem-head">
+    <span>宝石合成</span>
+    <span class="gem-gold">金币 <b>${fmt(p.gold || 0)}</b></span>
+  </div>
+  <div class="gem-tip">3 颗同级同色宝石 + 金币 → 1 颗高一级宝石，最高 ${DATA.GEM_MAX} 级</div>`;
+  if (!rows.length) {
+    html += `<div class="gem-empty">还没有宝石，去「传送员 → 宝石矿洞」刷（每天 2 次）</div>`;
+    return html;
+  }
+  html += '<div class="gem-list">';
+  rows.forEach(({ c, lv, n }) => {
+    const canLv = lv < DATA.GEM_MAX;
+    const cost = canLv ? DATA.gemMergeCost(lv) : 0;
+    const can = canLv && n >= 3 && (p.gold || 0) >= cost;
+    html += `<div class="gem-row" style="border-color:${c.color}55">
+      <span class="gem-dot" style="background:${c.color}"></span>
+      <div class="gem-nm" style="color:${c.color}">${c.name} <b>Lv.${lv}</b>
+        <span class="gem-eff">${c.label} +${DATA.gemValue(c.key, lv)}${c.unit}</span></div>
+      <span class="gem-cnt">×${n}</span>
+      ${canLv
+        ? `<button class="gem-btn${can ? '' : ' off'}" data-gem-merge="${c.key}|${lv}" ${can ? '' : 'disabled'}>
+             合成 Lv.${lv + 1} · ${fmt(cost)} 金</button>`
+        : `<span class="gem-max">已满级</span>`}
+    </div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+/* ---------------- 宝石：镶嵌 ---------------- */
+function gemSocketHtml() {
+  const p = G.player;
+  socketEnsure(p);
+  const sel = G._socketSlot && DATA.SLOTS[G._socketSlot] ? G._socketSlot : 'weapon';
+  const picked = G._socketPick || null;      // {color, lv}
+
+  let html = `<div class="gem-head"><span>宝石镶嵌</span>
+    <span class="gem-gold">源晶 <b>${p.materials.sourceCrystal || 0}</b>　金币 <b>${fmt(p.gold || 0)}</b></span></div>
+  <div class="gem-tip">孔位跟着<b>装备槽</b>走，换装备不会丢；每槽最多 ${DATA.GEM_SOCKET_MAX} 孔，开 1 孔消耗 1 个源晶</div>
+  <div class="gs-wrap"><div class="gs-slots">`;
+  Object.keys(DATA.SLOTS).forEach(sl => {
+    if (sl.indexOf('ring_') === 0) return;
+    const n = socketCount(p, sl);
+    const gems = p.socketGems[sl] || [];
+    html += `<div class="gs-slot${sl === sel ? ' on' : ''}" data-gs-slot="${sl}">
+      <div class="gs-nm">${DATA.SLOTS[sl].name}</div>
+      <div class="gs-dots">${Array.from({ length: DATA.GEM_SOCKET_MAX }, (_, i) => {
+        const g = gems[i];
+        return `<i class="${g ? 'has' : ''}" style="${g ? 'background:' + DATA.GEM_COLOR_BY_KEY[g.color].color : ''}"></i>`;
+      }).join('')}</div>
+      <div class="gs-lv">${n} / ${DATA.GEM_SOCKET_MAX} 孔</div>
+    </div>`;
+  });
+  html += `</div><div class="gs-main">`;
+
+  const n = socketCount(p, sel);
+  const canOpen = n < DATA.GEM_SOCKET_MAX && (p.materials.sourceCrystal || 0) >= 1;
+  html += `<div class="gs-title">${DATA.SLOTS[sel].name}
+    <button class="gem-btn${canOpen ? '' : ' off'}" data-gs-open="${sel}" ${canOpen ? '' : 'disabled'}>
+      ${n >= DATA.GEM_SOCKET_MAX ? '已开满' : '开 1 孔 · 源晶×1'}</button></div>`;
+
+  html += `<div class="gs-holes">`;
+  for (let i = 0; i < DATA.GEM_SOCKET_MAX; i++) {
+    const g = i < n ? socketGemAt(p, sel, i) : undefined;
+    if (i >= n) { html += `<div class="gs-hole locked">未开孔</div>`; continue; }
+    if (!g) {
+      html += `<div class="gs-hole empty${picked ? ' pick' : ''}" data-gs-hole="${i}">点击镶嵌</div>`;
+    } else {
+      const c = DATA.GEM_COLOR_BY_KEY[g.color];
+      html += `<div class="gs-hole has" style="border-color:${c.color}">
+        <span class="gem-dot" style="background:${c.color}"></span>
+        <div class="gh-nm" style="color:${c.color}">${c.name} Lv.${g.lv}</div>
+        <div class="gh-eff">${c.label} +${DATA.gemValue(g.color, g.lv)}${c.unit}</div>
+        <button class="gh-x" data-gs-off="${i}">取下</button></div>`;
+    }
+  }
+  html += `</div>`;
+
+  // 宝石背包
+  html += `<div class="gs-pick-t">选择宝石${picked ? `（已选 ${DATA.GEM_COLOR_BY_KEY[picked.color].name} Lv.${picked.lv}）` : ''}</div>
+    <div class="gs-gems">`;
+  let anyGem = false;
+  DATA.GEM_COLORS.forEach(c => {
+    for (let lv = 1; lv <= DATA.GEM_MAX; lv++) {
+      const cnt = gemCount(p, c.key, lv);
+      if (!cnt) continue;
+      anyGem = true;
+      const on = picked && picked.color === c.key && picked.lv === lv;
+      html += `<div class="gs-gem${on ? ' on' : ''}" data-gs-pick="${c.key}|${lv}"
+          style="border-color:${c.color}${on ? '' : '55'}">
+        <span class="gem-dot" style="background:${c.color}"></span>
+        <span style="color:${c.color}">${c.name}</span>
+        <b>Lv.${lv}</b><i>×${cnt}</i></div>`;
+    }
+  });
+  if (!anyGem) html += `<div class="gem-empty">没有宝石，先去「宝石矿洞」刷</div>`;
+  html += `</div></div></div>`;
+  return html;
+}
+
 /* ---------------- 收藏图鉴 ---------------- */
 function codexCollectHtml() {
   const p = G.player;
@@ -4043,6 +4157,16 @@ function craftHtml() {
     <div class="nr-info">2 枚同款同星特戒 → 合成 +1 星（最高 5 星，每星 +50% 效果）</div></div>
     <button data-act-ringup style="border-color:#ff3b3b;color:#ff8a8a">打开</button></div>`;
 
+  // ---- 宝石入口 ----
+  html += `<div class="npc-row" style="margin-bottom:12px;border-color:#c08cff">
+    <div><div class="nr-name" style="color:#c08cff">◈ 宝石合成</div>
+    <div class="nr-info">3 颗同级宝石 + 金币 → 高一级（最高 9 级）</div></div>
+    <button data-act-gemmerge style="border-color:#c08cff;color:#e0c0ff">打开</button></div>`;
+  html += `<div class="npc-row" style="margin-bottom:12px;border-color:#4ad4ff">
+    <div><div class="nr-name" style="color:#4ad4ff">◈ 宝石镶嵌</div>
+    <div class="nr-info">给装备槽开孔（1 源晶 1 孔，最多 2 孔）并镶嵌宝石</div></div>
+    <button data-act-gemsocket style="border-color:#4ad4ff;color:#9fe8ff">打开</button></div>`;
+
   // ---- 合成说明 ----
   html += `<div class="col-title" style="margin:8px 0 8px">材料合成装备</div>`;
   html += `<div style="font-size:11px;color:#8f8570;margin-bottom:8px">按当前角色等级（Lv.${p.level}）打造</div>`;
@@ -4346,6 +4470,52 @@ function bindModal() {
     bigAnnounce(`💍 ${r.ring.name}`, r.ring.color || '#ff3b3b');
     saveGame();
     openModal('codexEquip', '装备图鉴', codexEquipHtml());
+  });
+  body.querySelectorAll('[data-act-gemmerge]').forEach(b => b.onclick = () => openModal('gemmerge', '宝石合成', gemMergeHtml()));
+  body.querySelectorAll('[data-act-gemsocket]').forEach(b => b.onclick = () => openModal('gemsocket', '宝石镶嵌', gemSocketHtml()));
+  body.querySelectorAll('[data-gem-merge]').forEach(b => b.onclick = () => {
+    const [color, lv] = b.dataset.gemMerge.split('|');
+    const r = mergeGems(G.player, color, +lv);
+    if (!r.ok) { toast(r.msg); return; }
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    toast(`合成成功：${DATA.GEM_COLOR_BY_KEY[color].name} Lv.${r.lv}`);
+    saveGame();
+    openModal('gemmerge', '宝石合成', gemMergeHtml());
+  });
+  body.querySelectorAll('[data-gs-slot]').forEach(b => b.onclick = () => {
+    G._socketSlot = b.dataset.gsSlot; G._socketPick = null;
+    openModal('gemsocket', '宝石镶嵌', gemSocketHtml());
+  });
+  body.querySelectorAll('[data-gs-open]').forEach(b => b.onclick = () => {
+    const r = openSocket(G.player, b.dataset.gsOpen);
+    if (!r.ok) { toast(r.msg); return; }
+    if (typeof Sfx !== 'undefined') Sfx.play('warehouse');
+    toast(`开孔成功：${DATA.SLOTS[b.dataset.gsOpen].name} 现有 ${r.sockets} 孔`);
+    saveGame();
+    openModal('gemsocket', '宝石镶嵌', gemSocketHtml());
+  });
+  body.querySelectorAll('[data-gs-pick]').forEach(b => b.onclick = () => {
+    const [color, lv] = b.dataset.gsPick.split('|');
+    G._socketPick = { color, lv: +lv };
+    openModal('gemsocket', '宝石镶嵌', gemSocketHtml());
+  });
+  body.querySelectorAll('[data-gs-hole]').forEach(b => b.onclick = () => {
+    const pick = G._socketPick;
+    if (!pick) { toast('先选一颗宝石'); return; }
+    const r = socketGem(G.player, G._socketSlot || 'weapon', +b.dataset.gsHole, pick.color, pick.lv);
+    if (!r.ok) { toast(r.msg); return; }
+    G._socketPick = null;
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    toast('镶嵌成功');
+    saveGame();
+    openModal('gemsocket', '宝石镶嵌', gemSocketHtml());
+  });
+  body.querySelectorAll('[data-gs-off]').forEach(b => b.onclick = () => {
+    const r = unsocketGem(G.player, G._socketSlot || 'weapon', +b.dataset.gsOff);
+    if (!r.ok) { toast(r.msg); return; }
+    toast('已取下宝石，退回到宝石背包');
+    saveGame();
+    openModal('gemsocket', '宝石镶嵌', gemSocketHtml());
   });
   body.querySelectorAll('[data-wh-item]').forEach(el => {
     const p = G.player;
@@ -5186,6 +5356,21 @@ function showTooltip(it, x, y) {
         ${colHtml(cur, curM, '当前装备', true)}
         ${colHtml(it, newM, '候选装备', false)}
       </div>`);
+    }
+    // 宝石孔位（跟着装备槽走）
+    if (it.slot && DATA.SLOTS[it.slot] && !it.ringKey) {
+      const nSock = socketCount(G.player, it.slot);
+      const gems = (G.player.socketGems && G.player.socketGems[it.slot]) || [];
+      let gs = '';
+      for (let i = 0; i < DATA.GEM_SOCKET_MAX; i++) {
+        if (i >= nSock) { gs += `<span class="tt-sock locked">未开孔</span>`; continue; }
+        const g = gems[i];
+        if (!g) { gs += `<span class="tt-sock">空孔</span>`; continue; }
+        const c = DATA.GEM_COLOR_BY_KEY[g.color];
+        gs += `<span class="tt-sock" style="color:${c.color};border-color:${c.color}66">
+          ${c.name} Lv.${g.lv} · ${c.label}+${DATA.gemValue(g.color, g.lv)}${c.unit}</span>`;
+      }
+      parts.push(`<div class="tt-socks"><span class="tt-sock-t">宝石孔（${nSock}/${DATA.GEM_SOCKET_MAX}）：</span>${gs}</div>`);
     }
     parts.push(`<div class="tt-desc">点击查看详情（强化 / 穿戴 / 卸下）</div>`);
     TIP.innerHTML = parts.join('');

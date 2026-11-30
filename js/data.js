@@ -1016,6 +1016,38 @@ DATA.PET_CODES = (function () {
   return out;
 })();
 
+
+/* ================= 宝石系统 ================= */
+DATA.GEM_MAX = 9;
+DATA.GEM_COLORS = [
+  { key:'red',    name:'红宝石', color:'#ff5a5a', stat:'atk',       label:'攻击力',   per:22,   unit:'' },
+  { key:'blue',   name:'蓝宝石', color:'#5aa8ff', stat:'spell',     label:'法术强度', per:22,   unit:'' },
+  { key:'yellow', name:'黄宝石', color:'#ffd24a', stat:'armor',     label:'护甲',     per:30,   unit:'' },
+  { key:'purple', name:'紫宝石', color:'#b45cff', stat:'crit',      label:'暴击率',   per:0.3,  unit:'%' },
+  { key:'orange', name:'橙宝石', color:'#ff9a3c', stat:'as',        label:'攻击速度', per:0.5,  unit:'%' },
+  { key:'black',  name:'黑宝石', color:'#9aa0a6', stat:'cdr',       label:'冷却缩减', per:0.4,  unit:'%' },
+  { key:'rainbow',name:'彩宝石', color:'#ff7ae0', stat:'all',       label:'力智敏',   per:6,    unit:'' }
+];
+DATA.GEM_COLOR_BY_KEY = DATA.GEM_COLORS.reduce((m, c) => (m[c.key] = c, m), {});
+/* 某颗宝石（颜色 + 等级）的数值 */
+DATA.gemValue = (colorKey, lv) => {
+  const c = DATA.GEM_COLOR_BY_KEY[colorKey];
+  if (!c) return 0;
+  const L = Math.max(1, Math.min(DATA.GEM_MAX, lv || 1));
+  if (c.unit === '%') return +(c.per * L).toFixed(2);
+  return Math.round(c.per * L);
+};
+/* 合成金币：3 颗 L 级 + 金币 → 1 颗 L+1 级（1→2 级 5 万，8→9 级 500 万） */
+DATA.gemMergeCost = (lv) => {
+  const L = Math.max(1, Math.min(DATA.GEM_MAX - 1, lv || 1));
+  return Math.round(50000 * Math.pow(100, (L - 1) / 7));
+};
+/* 宝石副本掉落 */
+DATA.GEM_DROP = { countMin: 5, countMax: 10, lv12: 0.96, lv34: 0.03, lv5: 0.01 };
+/* 每个装备槽最多开孔数 / 开孔消耗 */
+DATA.GEM_SOCKET_MAX = 2;
+DATA.GEM_SOCKET_COST = { sourceCrystal: 1 };
+
 /* ---------------- 每日副本（传送员 → 每天 2 次） ---------------- */
 /* 怪物等级跟随玩家等级，奖励固定按类型发放 */
 DATA.DAILY_LIMIT = 2;
@@ -1036,7 +1068,11 @@ DATA.DAILY_ROOMS = [
   { id:104, key:'daily_gold', name:'每日金币',         short:'金币',     icon:'◉',
     color:'#ffd24a', mons:'abyssal',   count:20, monsLv:0,  bossLv:2,
     desc:'怪物携带大量金币，清完即可暴富',
-    reward:{}, rewardGold:[5000,10000], rewardExp:1.0 }
+    reward:{}, rewardGold:[5000,10000], rewardExp:1.0 },
+  { id:105, key:'daily_gem', name:'宝石矿洞', short:'宝石', icon:'◈',
+    color:'#c08cff', mons:'skeleton', count:16, monsLv:0, bossLv:2,
+    desc:'5~10 颗宝石，低概率出 3~4 级，1% 出 5 级',
+    reward:{}, rewardGold:[800,1600], rewardExp:1.0, gems:true }
 ];
 
 /* 把每日副本挂进 DATA.ROOMS（沿用现有的进图/刷怪/掉落逻辑），

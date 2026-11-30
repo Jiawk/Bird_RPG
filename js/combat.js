@@ -678,6 +678,24 @@ function grantDailyReward(room) {
     p.gold += g;
     got.push(`金币×${fmt(g)}`);
   }
+  // 宝石副本：5~10 颗，按概率给 1~2 / 3~4 / 5 级
+  if (cfg.gems && typeof gemAdd === 'function') {
+    const D = DATA.GEM_DROP;
+    const n = Math.round(rnd(D.countMin, D.countMax));
+    const tally = {};
+    for (let i = 0; i < n; i++) {
+      const c = DATA.GEM_COLORS[Math.floor(Math.random() * DATA.GEM_COLORS.length)];
+      const roll = Math.random();
+      let lv;
+      if (roll < D.lv5) lv = 5;
+      else if (roll < D.lv5 + D.lv34) lv = Math.random() < 0.5 ? 3 : 4;
+      else lv = Math.random() < 0.5 ? 1 : 2;
+      gemAdd(p, c.key, lv, 1);
+      const k = c.name + ' Lv.' + lv;
+      tally[k] = (tally[k] || 0) + 1;
+    }
+    got.push('宝石×' + n + '（' + Object.keys(tally).sort().join('、') + '）');
+  }
   if (cfg.rewardExp) {
     const e = Math.round(120 * Math.max(1, p.level) * (cfg.rewardExp || 1));
     gainExp(p, e);

@@ -2654,3 +2654,73 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
   box-shadow:0 0 10px rgba(95,220,74,.45) inset}
 .bag-cell.picked::after{content:'✓';position:absolute;right:2px;top:0;font-size:11px;color:#5fdc4a}
 .bag-cell{position:relative}
+
+/* ============ 宝石 ============ */
+.gem-head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;
+  border-bottom:1px solid rgba(138,109,59,.4);padding-bottom:6px}
+.gem-head>span:first-child{font-family:var(--serif);font-size:17px;color:#ffe9a8;letter-spacing:.1em}
+.gem-gold{margin-left:auto;font-size:12px;color:#8f8570}
+.gem-gold b{color:#ffd98a}
+.gem-tip{font-size:11.5px;color:#8f8570;line-height:1.6;margin-bottom:10px;
+  padding:7px 10px;background:rgba(60,48,28,.35);border-left:2px solid #8a6d3b;border-radius:2px}
+.gem-tip b{color:#ffd98a}
+.gem-empty{text-align:center;color:#6b6558;font-size:12px;padding:26px 0}
+.gem-list{display:flex;flex-direction:column;gap:7px;max-height:56vh;overflow-y:auto}
+.gem-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:4px;
+  border:1px solid #3a3123;background:linear-gradient(180deg,rgba(30,26,16,.95),rgba(10,8,4,.98))}
+.gem-dot{width:14px;height:14px;border-radius:50%;flex:0 0 14px;box-shadow:0 0 8px currentColor}
+.gem-nm{flex:1;font-size:12.5px;font-family:var(--serif)}
+.gem-nm b{font-size:11px}
+.gem-eff{font-size:10.5px;color:#8f8570;margin-left:8px}
+.gem-cnt{font-size:12px;color:#c9bfa6;min-width:44px;text-align:right}
+.gem-btn{padding:6px 14px;border-radius:3px;cursor:pointer;font-size:11.5px;
+  font-family:var(--serif);color:#1a1206;background:linear-gradient(180deg,#cfe9ff,#7fb3e0);
+  border:1px solid #a8d4ff}
+.gem-btn.off{background:linear-gradient(180deg,#3a3428,#1a160f);color:#8f8570;border-color:#4a3d28;cursor:not-allowed}
+.gem-max{font-size:11px;color:#5fdc4a}
+.gs-wrap{display:flex;gap:12px;min-height:420px}
+.gs-slots{width:170px;flex:0 0 170px;display:flex;flex-direction:column;gap:5px;max-height:56vh;overflow-y:auto}
+.gs-slot{padding:6px 9px;border-radius:4px;cursor:pointer;border:1px solid #3a3123;
+  background:linear-gradient(180deg,rgba(30,26,16,.95),rgba(10,8,4,.98))}
+.gs-slot.on{border-color:#4ad4ff;box-shadow:0 0 10px rgba(74,212,255,.35)}
+.gs-nm{font-family:var(--serif);font-size:12.5px;color:#c9bfa6}
+.gs-dots{display:flex;gap:4px;margin:3px 0}
+.gs-dots i{width:12px;height:12px;border-radius:50%;display:block;
+  border:1px solid rgba(138,109,59,.6);background:transparent}
+.gs-dots i.has{box-shadow:0 0 6px currentColor}
+.gs-lv{font-size:10px;color:#8f8570}
+.gs-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.gs-title{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:16px;color:#ffe9a8}
+.gs-title .gem-btn{margin-left:auto;font-size:12px;padding:6px 16px}
+.gs-holes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gs-hole{min-height:88px;border-radius:5px;border:1px dashed #4a3d28;padding:8px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-size:11.5px;color:#6b6558;background:rgba(20,16,9,.6)}
+.gs-hole.empty{border-color:#8a6d3b;color:#c9bfa6;cursor:pointer}
+.gs-hole.empty.pick{border-color:#5fdc4a;color:#b9ffb0;box-shadow:0 0 10px rgba(95,220,74,.3)}
+.gs-hole.has{border-style:solid;background:rgba(30,26,16,.9);align-items:flex-start}
+.gs-hole.locked{opacity:.6}
+.gh-nm{font-size:12.5px;font-family:var(--serif)}
+.gh-eff{font-size:10.5px;color:#8f8570}
+.gh-x{margin-top:auto;align-self:flex-end;font-size:10.5px;padding:2px 8px;border-radius:2px;
+  cursor:pointer;border:1px solid #4a3d28;background:rgba(20,16,9,.9);color:#c9bfa6}
+.gs-pick-t{font-size:12px;color:#8f8570}
+.gs-gems{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;max-height:26vh;overflow-y:auto}
+.gs-gem{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:4px;cursor:pointer;
+  border:1px solid #3a3123;background:rgba(20,16,9,.85);font-size:11.5px}
+.gs-gem b{font-size:11px}
+.gs-gem i{font-style:normal;margin-left:auto;color:#8f8570}
+.gs-gem.on{border-color:#5fdc4a;box-shadow:0 0 10px rgba(95,220,74,.35)}
+@media(max-width:820px){
+  .gs-wrap{flex-direction:column;min-height:0}
+  .gs-slots{width:100%;flex:none;flex-direction:row;overflow-x:auto;max-height:none}
+  .gs-slot{flex:0 0 auto}
+  .gs-holes{grid-template-columns:1fr}
+}
+
+/* 悬停提示里的宝石孔 */
+.tt-socks{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0 4px;
+  padding-top:6px;border-top:1px solid rgba(138,109,59,.35)}
+.tt-sock-t{font-size:10.5px;color:#8f8570}
+.tt-sock{font-size:10.5px;padding:1px 6px;border-radius:2px;border:1px solid #4a3d28;color:#8f8570}
+.tt-sock.locked{opacity:.55;border-style:dashed}

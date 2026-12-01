@@ -4891,8 +4891,16 @@ function craftHtml() {
   const p = G.player;
   const CRAFT_MATS = ['iron', 'mithril', 'scale', 'shard'];
 
+  // ---- 魂器碎片 → 魂能（1:1，单向） ----
+  const _shard = p.materials.soulShard || 0;
+  const _ener = p.materials.soulEner || 0;
+  let html = `<div class="npc-row" style="margin-bottom:12px;border-color:#4a9eff">
+    <div><div class="nr-name" style="color:#b0e4ff">魂器碎片 → 魂能（1:1）</div>
+    <div class="nr-info">持有 碎片 <b>${_shard}</b> / 魂能 <b>${_ener}</b>　单向兑换，魂能不能换碎片</div></div>
+    <button data-shard-conv="1" style="border-color:#4a9eff;color:#8fd4ff" ${_shard > 0 ? '' : 'disabled'}>兑换</button></div>`;
+
   // ---- 强化入口（和铁匠一样） ----
-  let html = `<div class="npc-row" style="margin-bottom:12px;border-color:#8a6d3b">
+  html += `<div class="npc-row" style="margin-bottom:12px;border-color:#8a6d3b">
     <div><div class="nr-name" style="color:#ffd24a">⚒ 装备强化</div>
     <div class="nr-info">消耗金币 + 强化石，把装备强化到最高 +15</div></div>
     <button data-act-enhance style="border-color:#d4af37;color:#ffd24a">打开</button></div>`;

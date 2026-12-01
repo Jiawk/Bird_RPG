@@ -2811,12 +2811,12 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 
 /* ============ 日常活跃 ============ */
 #hudDock .codex-btn.act-btn::before{content:'';background-image:var(--equip-sheet);
-  background-repeat:no-repeat;background-size:calc(48 * 42px) 42px;
+  background-repeat:no-repeat;background-size:calc(50 * 42px) 42px;
   background-position:calc(-47 * 42px) 0;
   border:1px solid rgba(140,230,150,.55);border-radius:4px;
   box-shadow:0 0 10px rgba(95,220,74,.35)}
 @media(max-width:960px){
-  #hudDock .codex-btn.act-btn::before{background-size:calc(48 * 32px) 32px;
+  #hudDock .codex-btn.act-btn::before{background-size:calc(50 * 32px) 32px;
     background-position:calc(-47 * 32px) 0}
 }
 .ac-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;
@@ -3074,3 +3074,12 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .tp-big.holy{border-color:rgba(159,216,255,.55);
   background:linear-gradient(180deg,rgba(26,44,64,.95),rgba(8,14,22,.98))}
 .tp-big.holy b{color:#9fd8ff}
+
+/* 右上角功能区分两排 */
+#dockActions{display:flex;flex-direction:column;gap:4px}
+#dockActions .dock-row{display:flex;gap:6px;justify-content:flex-end}
+
+/* 两排布局（覆盖 #hudDock .dock-actions 的 row） */
+#hudDock #dockActions{display:flex!important;flex-direction:column!important;
+  gap:3px!important;align-items:flex-end}
+#hudDock #dockActions .dock-row{display:flex!important;flex-direction:row!important;gap:3px}

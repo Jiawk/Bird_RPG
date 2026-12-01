@@ -2818,12 +2818,12 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 
 /* ============ 日常活跃 ============ */
 #hudDock .codex-btn.act-btn::before{content:'';background-image:var(--equip-sheet);
-  background-repeat:no-repeat;background-size:calc(48 * 42px) 42px;
+  background-repeat:no-repeat;background-size:calc(50 * 42px) 42px;
   background-position:calc(-47 * 42px) 0;
   border:1px solid rgba(140,230,150,.55);border-radius:4px;
   box-shadow:0 0 10px rgba(95,220,74,.35)}
 @media(max-width:960px){
-  #hudDock .codex-btn.act-btn::before{background-size:calc(48 * 32px) 32px;
+  #hudDock .codex-btn.act-btn::before{background-size:calc(50 * 32px) 32px;
     background-position:calc(-47 * 32px) 0}
 }
 .ac-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;
@@ -3082,6 +3082,15 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
   background:linear-gradient(180deg,rgba(26,44,64,.95),rgba(8,14,22,.98))}
 .tp-big.holy b{color:#9fd8ff}
 
+/* 右上角功能区分两排 */
+#dockActions{display:flex;flex-direction:column;gap:4px}
+#dockActions .dock-row{display:flex;gap:6px;justify-content:flex-end}
+
+/* 两排布局（覆盖 #hudDock .dock-actions 的 row） */
+#hudDock #dockActions{display:flex!important;flex-direction:column!important;
+  gap:3px!important;align-items:flex-end}
+#hudDock #dockActions .dock-row{display:flex!important;flex-direction:row!important;gap:3px}
+
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
 </head>
@@ -3107,15 +3116,19 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
       </div>
       <button type="button" class="dock-trigger" aria-controls="dockActions" aria-expanded="false">功能 ▾</button>
       <div class="tr-col dock-actions" id="dockActions">
-        <button class="codex-btn signin-btn" data-act="signin">签到<span class="signin-dot hidden" id="signinDot">!</span></button>
-        <button class="codex-btn talent-btn" data-act="talent">天赋</button>
-        <button class="codex-btn mail-btn" data-act="mail">邮箱<span class="mail-dot hidden" id="mailDot">0</span></button>
-        <button class="codex-btn" data-act="codexEquip">装备图鉴</button>
-        <button class="codex-btn" data-act="codexCollect">收藏图鉴</button>
-        <button class="codex-btn settings-btn" data-act="settings">设置</button>
-        <button class="codex-btn board-btn" data-act="board">留言板<i class="fn-dot hidden" id="boardDot">!</i></button>
-        <button class="codex-btn act-btn" data-act="activity">日常活跃<i class="fn-dot hidden" id="activityDot">!</i></button>
-        <button class="codex-btn soul-btn" data-act="soul">魂器</button>
+        <div class="dock-row">
+          <button class="codex-btn talent-btn" data-act="talent">天赋</button>
+          <button class="codex-btn mail-btn" data-act="mail">邮箱<span class="mail-dot hidden" id="mailDot">0</span></button>
+          <button class="codex-btn" data-act="codexEquip">装备图鉴</button>
+          <button class="codex-btn" data-act="codexCollect">收藏图鉴</button>
+          <button class="codex-btn settings-btn" data-act="settings">设置</button>
+        </div>
+        <div class="dock-row">
+          <button class="codex-btn signin-btn" data-act="signin">签到<span class="signin-dot hidden" id="signinDot">!</span></button>
+          <button class="codex-btn board-btn" data-act="board">留言板<i class="fn-dot hidden" id="boardDot">!</i></button>
+          <button class="codex-btn act-btn" data-act="activity">日常活跃<i class="fn-dot hidden" id="activityDot">!</i></button>
+          <button class="codex-btn soul-btn" data-act="soul">魂器</button>
+        </div>
       </div>
     </div>
 
@@ -16122,8 +16135,16 @@ function craftHtml() {
   const p = G.player;
   const CRAFT_MATS = ['iron', 'mithril', 'scale', 'shard'];
 
+  // ---- 魂器碎片 → 魂能（1:1，单向） ----
+  const _shard = p.materials.soulShard || 0;
+  const _ener = p.materials.soulEner || 0;
+  let html = `<div class="npc-row" style="margin-bottom:12px;border-color:#4a9eff">
+    <div><div class="nr-name" style="color:#b0e4ff">魂器碎片 → 魂能（1:1）</div>
+    <div class="nr-info">持有 碎片 <b>${_shard}</b> / 魂能 <b>${_ener}</b>　单向兑换，魂能不能换碎片</div></div>
+    <button data-shard-conv="1" style="border-color:#4a9eff;color:#8fd4ff" ${_shard > 0 ? '' : 'disabled'}>兑换</button></div>`;
+
   // ---- 强化入口（和铁匠一样） ----
-  let html = `<div class="npc-row" style="margin-bottom:12px;border-color:#8a6d3b">
+  html += `<div class="npc-row" style="margin-bottom:12px;border-color:#8a6d3b">
     <div><div class="nr-name" style="color:#ffd24a">⚒ 装备强化</div>
     <div class="nr-info">消耗金币 + 强化石，把装备强化到最高 +15</div></div>
     <button data-act-enhance style="border-color:#d4af37;color:#ffd24a">打开</button></div>`;

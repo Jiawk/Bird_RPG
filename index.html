@@ -29,15 +29,19 @@
       </div>
       <button type="button" class="dock-trigger" aria-controls="dockActions" aria-expanded="false">功能 ▾</button>
       <div class="tr-col dock-actions" id="dockActions">
-        <button class="codex-btn signin-btn" data-act="signin">签到<span class="signin-dot hidden" id="signinDot">!</span></button>
-        <button class="codex-btn talent-btn" data-act="talent">天赋</button>
-        <button class="codex-btn mail-btn" data-act="mail">邮箱<span class="mail-dot hidden" id="mailDot">0</span></button>
-        <button class="codex-btn" data-act="codexEquip">装备图鉴</button>
-        <button class="codex-btn" data-act="codexCollect">收藏图鉴</button>
-        <button class="codex-btn settings-btn" data-act="settings">设置</button>
-        <button class="codex-btn board-btn" data-act="board">留言板<i class="fn-dot hidden" id="boardDot">!</i></button>
-        <button class="codex-btn act-btn" data-act="activity">日常活跃<i class="fn-dot hidden" id="activityDot">!</i></button>
-        <button class="codex-btn soul-btn" data-act="soul">魂器</button>
+        <div class="dock-row">
+          <button class="codex-btn talent-btn" data-act="talent">天赋</button>
+          <button class="codex-btn mail-btn" data-act="mail">邮箱<span class="mail-dot hidden" id="mailDot">0</span></button>
+          <button class="codex-btn" data-act="codexEquip">装备图鉴</button>
+          <button class="codex-btn" data-act="codexCollect">收藏图鉴</button>
+          <button class="codex-btn settings-btn" data-act="settings">设置</button>
+        </div>
+        <div class="dock-row">
+          <button class="codex-btn signin-btn" data-act="signin">签到<span class="signin-dot hidden" id="signinDot">!</span></button>
+          <button class="codex-btn board-btn" data-act="board">留言板<i class="fn-dot hidden" id="boardDot">!</i></button>
+          <button class="codex-btn act-btn" data-act="activity">日常活跃<i class="fn-dot hidden" id="activityDot">!</i></button>
+          <button class="codex-btn soul-btn" data-act="soul">魂器</button>
+        </div>
       </div>
     </div>
 

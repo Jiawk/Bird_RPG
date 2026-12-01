@@ -229,6 +229,17 @@ function updatePlayer(dt) {
     p.hp = Math.min(p.stats.hpMax, p.hp + p.stats.hpMax * p.stats.auraHpRegenPct * dt);
   }
 
+  // 世界BOSS 击飞眩晕：期间无法移动
+  if (p.stun > 0) {
+    p.stun = Math.max(0, p.stun - dt);
+    if (p.knock && p.knock.t > 0) {
+      p.knock.t -= dt;
+      const kk = p.knock;
+      p.x += kk.vx * dt; p.y += kk.vy * dt;
+      kk.vx *= 0.88; kk.vy *= 0.88;
+    }
+    return;
+  }
   // 移动：方向键 / 触屏摇杆 / 按住右键跟随鼠标
   let mx = 0, my = 0;
   if (Input.keys['arrowleft'] || Input.keys['arrowright'] || Input.keys['arrowup'] || Input.keys['arrowdown']) G.moveTarget = null;
@@ -646,6 +657,7 @@ function stepGame(dt) {
   updateBattlePet(dt);
   if (G.wb && G.wb.active) {
     G.wb.t -= dt;
+    if (typeof updateWbSkills === 'function') updateWbSkills(dt);
     if (G.wb.t <= 0) {
       G.wb.t = 0;
       G.wb.active = false;

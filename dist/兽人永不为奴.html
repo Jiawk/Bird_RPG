@@ -7832,7 +7832,7 @@ function enterRoom(roomId) {
     if (room.wb) {
       // 世界 BOSS：只刷 1 只本体，无小怪、不刷新
       const bd = DATA.WORLD_BOSSES[room.wbIdx];
-      const bp2 = { x: W / 2, y: H * 0.32 };
+      const bp2 = { x: W / 2, y: H * 0.42 };
       const b2 = makeMonster(bd.boss, bp2.x, bp2.y, true, 45, 'normal');
       b2.hp = bd.hp; b2.hpMax = bd.hp;
       b2.atk = bd.atk;
@@ -8119,6 +8119,23 @@ function updateMonsters(dt) {
   }
 }
 
+function wbRainHit(pr) {
+  const p = G.player;
+  if (!p || p.dead) return;
+  const d = Math.hypot(p.x - pr.x, p.y - pr.y);
+  if (typeof burst === 'function') burst(pr.x, pr.y, '#ff7a2a', 8, 160);
+  if (d > (pr.radius || 60)) return;                 // 没站在火圈里
+  if (typeof wbPlayerDodge === 'function' && wbPlayerDodge(p)) {
+    floatText(p.x, p.y - 34, '闪避!', '#8fd4ff', 18);
+    return;
+  }
+  const dmg = Math.round(p.stats.hpMax * 0.06 + 500);
+  p.hp -= dmg;
+  p.burn = { pct: 0.005, t: 10 };                    // 每秒 0.5% 最大生命，持续 10 秒
+  floatText(p.x, p.y - 30, '🔥-' + Number(dmg).toLocaleString('en-US'), '#ff7a2a', 18);
+  if (p.hp <= 0 && typeof playerDie === 'function') playerDie();
+}
+
 function updateProjectiles(dt) {
   const w = G.world;
   for (const pr of w.projectiles) {
@@ -8126,6 +8143,14 @@ function updateProjectiles(dt) {
     pr.x += pr.vx * dt;
     pr.y += pr.vy * dt;
     pr.life -= dt;
+    if (pr.isWbRain) {
+      if (pr.life <= 0) {
+        pr.dead = true;
+        wbRainHit(pr);
+        continue;
+      }
+      continue;                      // 火雨不参与普通碰撞
+    }
     if (pr.life <= 0 || pr.x < 0 || pr.y < 0 || pr.x > w.W || pr.y > w.H) { pr.dead = true; continue; }
     for (const m of w.monsters) {
       if (!m.alive) continue;
@@ -8432,6 +8457,104 @@ function playerDie() {
   if (lost > 0) logMsg(`损失金币 ${lost}`, 'bad');
   setTimeout(() => { p.dead = false; p.hp = p.stats.hpMax; p.mp = p.stats.mpMax; enterRoom(TOWN); }, 900);
 }
+
+
+/* ================= 世界BOSS 技能 ================= */
+/* 左突右撞：进入 20 秒后发动，冷却 30 秒；击飞 + 眩晕 1.5 秒 + 削 20% 最大生命（闪避有效）
+   漫天火雨：进入 10 秒后发动，冷却 25 秒；以玩家为中心落火球，固定伤害 + 燃烧 0.5%/秒 持续 10 秒（闪避有效） */
+function wbInitSkills() {
+  G.wb = G.wb || {};
+  G.wb.sk = { charge: 20, rain: 10, phase: null, phaseT: 0, rainLeft: 0, rainTick: 0, cx: 0, cy: 0 };
+}
+function wbPlayerDodge(p) {
+  const dodge = Math.min(0.6, p.stats.dodge || 0);
+  return Math.random() < dodge;
+}
+function updateWbSkills(dt) {
+  const p = G.player, w = G.world;
+  if (!p || !w || !G.wb) return;
+  if (!G.wb.sk) wbInitSkills();
+  const sk = G.wb.sk;
+  const boss = w.monsters.find(m => m.alive && m.isWorldBoss);
+  if (!boss) return;
+
+  if (sk.phase === 'telegraph') {
+    sk.phaseT -= dt;
+    boss.charging = true;
+    boss.chargeAng = Math.atan2(p.y - boss.y, p.x - boss.x);
+    if (sk.phaseT <= 0) { sk.phase = 'dash'; sk.phaseT = 0.45; }
+  } else if (sk.phase === 'dash') {
+    sk.phaseT -= dt;
+    const spd = 900;
+    boss.x += Math.cos(boss.chargeAng) * spd * dt;
+    boss.y += Math.sin(boss.chargeAng) * spd * dt;
+    if (Math.hypot(p.x - boss.x, p.y - boss.y) < boss.r + p.r + 16) {
+      wbChargeHit(p, boss);
+      sk.phase = null; boss.charging = false;
+    } else if (sk.phaseT <= 0) { sk.phase = null; boss.charging = false; }
+  } else {
+    sk.charge -= dt;
+    if (sk.charge <= 0) {
+      sk.charge = 30;
+      sk.phase = 'telegraph';
+      sk.phaseT = 0.75;
+      if (typeof toast === 'function') toast('⚠ 世界BOSS 正在蓄力：左突右撞！');
+    }
+  }
+
+  // 漫天火雨
+  if (sk.rainLeft > 0) {
+    sk.rainTick -= dt;
+    if (sk.rainTick <= 0) {
+      sk.rainTick = 0.16;
+      sk.rainLeft--;
+      const ang = Math.random() * Math.PI * 2, rad = 30 + Math.random() * 150;
+      w.projectiles.push({
+        x: sk.cx + Math.cos(ang) * rad, y: sk.cy + Math.sin(ang) * rad - 260,
+        vx: 0, vy: 620, life: 1.4, dead: false, isWbRain: true, dmg: 0,
+        color: '#ff7a2a', r: 12, radius: 62
+      });
+    }
+  } else {
+    sk.rain -= dt;
+    if (sk.rain <= 0) {
+      sk.rain = 25;
+      sk.cx = p.x; sk.cy = p.y;
+      sk.rainLeft = 10; sk.rainTick = 0;
+      if (typeof toast === 'function') toast('🔥 世界BOSS 施放：漫天火雨！');
+    }
+  }
+
+  // 燃烧 DoT
+  if (p.burn && p.burn.t > 0) {
+    p.burn.t -= dt;
+    const dmg = p.stats.hpMax * p.burn.pct * dt;
+    p.hp -= dmg;
+    if (Math.random() < dt * 3 && typeof floatText === 'function') {
+      floatText(p.x + (Math.random() * 30 - 15), p.y - 26, '🔥' + Math.round(dmg), '#ff7a2a', 12);
+    }
+    if (p.burn.t <= 0) p.burn = null;
+    if (p.hp <= 0 && typeof playerDie === 'function') playerDie();
+  }
+}
+
+function wbChargeHit(p, boss) {
+  if (wbPlayerDodge(p)) {
+    if (typeof floatText === 'function') floatText(p.x, p.y - 34, '闪避!', '#8fd4ff', 20);
+    return;
+  }
+  const dmg = Math.round(p.stats.hpMax * 0.20);
+  p.hp -= dmg;
+  p.stun = 1.5;
+  const ang = Math.atan2(p.y - boss.y, p.x - boss.x);
+  p.knock = { vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, t: 0.35 };
+  if (typeof floatText === 'function') {
+    floatText(p.x, p.y - 34, '击飞 -' + fmtNum(dmg), '#ff5a4a', 20);
+  }
+  if (typeof shake === 'function') shake(14);
+  if (p.hp <= 0 && typeof playerDie === 'function') playerDie();
+}
+function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
 
 /* ---------------- 普通攻击 ---------------- */
 function playerAttack() {
@@ -9973,8 +10096,136 @@ function drawMonster(m) {
 
   let drawn = false;
 
+
+/* ================= 世界BOSS 像素立绘 ================= */
+const WB_ART = {};
+function wbArtCanvas(key) {
+  if (WB_ART[key]) return WB_ART[key];
+  const S = 96;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const sym = (x, y, w, h, c) => { rect(x, y, w, h, c); rect(S - x - w, y, w, h, c); };
+  const ell = (cx, cy, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 6.283); g.fill(); };
+
+  if (key === 'bossWb1') {
+    // 熔火领主：黑岩躯体 + 熔岩裂缝 + 火焰王冠
+    ell(48, 74, 26, 10, '#120a06');
+    rect(30, 40, 36, 34, '#2a1a12');
+    rect(34, 34, 28, 10, '#3a2418');
+    sym(20, 30, 10, 22, '#241608');          // 肩甲
+    sym(14, 24, 8, 14, '#160e07');
+    sym(22, 26, 8, 6, '#4a2c1a');
+    rect(28, 30, 40, 4, '#4a2c1a');
+    // 裂缝
+    for (let i = 0; i < 7; i++) {
+      const x = 32 + (i * 7) % 30, y = 48 + (i % 3) * 8;
+      rect(x, y, 3, 6, i % 2 ? '#ff5a24' : '#ff9a2e');
+    }
+    rect(40, 44, 16, 12, '#1a0f08');
+    rect(44, 47, 8, 6, '#ffcf5a');           // 核心
+    // 眼
+    sym(38, 36, 6, 5, '#ffe27a');
+    sym(36, 35, 8, 7, '#ff3b1a');
+    sym(38, 36, 6, 5, '#ffe27a');
+    // 火冠
+    for (let i = 0; i < 5; i++) {
+      const h = 10 + (i % 2) * 8;
+      rect(30 + i * 8, 18 - h, 6, h + 8, i % 2 ? '#ff7a2a' : '#ffb347');
+    }
+    rect(34, 14, 28, 8, '#ff5a24');
+    sym(10, 40, 6, 10, '#ff7a2a');            // 手臂
+    sym(18, 52, 8, 10, '#2a1a12');
+  } else if (key === 'bossWb2') {
+    // 深渊君主：紫黑魔躯 + 独眼 + 触须
+    ell(48, 76, 28, 10, '#12071a');
+    rect(32, 38, 32, 36, '#2c1140');
+    rect(36, 30, 24, 12, '#3a1754');
+    sym(20, 34, 12, 26, '#241038');           // 肩
+    sym(12, 40, 8, 14, '#180a24');
+    sym(22, 32, 6, 8, '#5a2a80');
+    // 独眼
+    ell(48, 46, 11, 9, '#12081a');
+    ell(48, 46, 8, 7, '#ffd24a');
+    ell(48, 46, 4, 5, '#ff3b8a');
+    rect(46, 42, 3, 3, '#fff');
+    // 触须
+    for (let i = 0; i < 6; i++) {
+      const x = 26 + i * 8, h = 10 + (i % 3) * 6;
+      rect(x, 74, 5, h, i % 2 ? '#7a3ab0' : '#4a1f6b');
+      rect(x - 1, 74 + h, 7, 4, '#a86ae0');
+    }
+    // 角
+    sym(30, 18, 5, 14, '#8a4fd0');
+    sym(26, 12, 5, 10, '#a86ae0');
+    rect(42, 16, 12, 8, '#6a30a0');
+    // 胸口符文
+    rect(44, 56, 8, 8, '#1a0824');
+    rect(46, 58, 4, 4, '#c06bff');
+  } else {
+    // 虚空之影：骨龙
+    ell(48, 80, 30, 8, '#0d0614');
+    // 翅膀
+    g.fillStyle = '#3a1a52';
+    g.beginPath(); g.moveTo(30, 40); g.lineTo(6, 20); g.lineTo(12, 52); g.lineTo(30, 58); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(66, 40); g.lineTo(90, 20); g.lineTo(84, 52); g.lineTo(66, 58); g.closePath(); g.fill();
+    g.fillStyle = '#4d2370';
+    g.beginPath(); g.moveTo(30, 44); g.lineTo(14, 30); g.lineTo(18, 50); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(66, 44); g.lineTo(82, 30); g.lineTo(78, 50); g.closePath(); g.fill();
+    // 躯干
+    rect(36, 40, 24, 34, '#2b1340');
+    rect(40, 44, 16, 20, '#3a1a52');
+    // 颈与头骨
+    rect(44, 26, 8, 16, '#3a1a52');
+    rect(38, 14, 20, 14, '#4a2568');
+    rect(40, 26, 16, 6, '#2b1340');
+    // 眼与口
+    rect(41, 19, 5, 4, '#ff5ad4');
+    rect(50, 19, 5, 4, '#ff5ad4');
+    for (let i = 0; i < 5; i++) rect(41 + i * 3, 27, 2, 3, '#ffe9a8');
+    // 角
+    rect(34, 8, 4, 10, '#a06ad8'); rect(58, 8, 4, 10, '#a06ad8');
+    // 尾
+    rect(58, 66, 4, 16, '#2b1340'); rect(62, 78, 12, 4, '#3a1a52');
+    // 腿
+    rect(38, 70, 6, 12, '#1a0a26'); rect(52, 70, 6, 12, '#1a0a26');
+    // 虚空符文
+    for (let i = 0; i < 4; i++) rect(44 + (i % 2) * 6, 48 + Math.floor(i / 2) * 8, 4, 4, '#c06bff');
+  }
+  WB_ART[key] = cv;
+  return cv;
+}
+
+function drawWorldBossSprite(m, gx, gy, r) {
+  const cv = wbArtCanvas(m.kind);
+  const scale = Math.max(2, Math.round((r * 3.4) / 96));
+  const w = 96 * scale, h = 96 * scale;
+  const bob = Math.sin(G.time * 2.2 + m.phase) * 3;
+  CTX.save();
+  CTX.imageSmoothingEnabled = false;
+  // 光晕
+  const col = m.kind === 'bossWb1' ? '255,120,40' : (m.kind === 'bossWb2' ? '170,80,255' : '255,90,212');
+  const aura = CTX.createRadialGradient(gx, gy, r * 0.6, gx, gy, r * 2.6);
+  aura.addColorStop(0, `rgba(${col},.30)`);
+  aura.addColorStop(1, `rgba(${col},0)`);
+  CTX.fillStyle = aura;
+  CTX.beginPath(); CTX.arc(gx, gy, r * 2.6, 0, 6.283); CTX.fill();
+  CTX.globalAlpha = .28;
+  CTX.fillStyle = '#000';
+  CTX.beginPath(); CTX.ellipse(gx, gy + 2, w * 0.34, h * 0.10, 0, 0, 6.283); CTX.fill();
+  CTX.globalAlpha = 1;
+  CTX.drawImage(cv, gx - w / 2, gy - h + 10 + bob, w, h);
+  CTX.restore();
+}
+
   const MON_IDX = { centaur:8, kobold:9, grunt:10, skeleton:11, doomguard:12, abyssal:13,
     lightspawn:14, vrykul:15, valkyr:16, titanforged:17, naaru:18, voidlord:19 };
+  if (m.isWorldBoss) {
+    drawWorldBossSprite(m, gx, gy, r);
+    drawn = true;
+  }
   if (!drawn && imgReady('units')) {
     const S = m.isBoss ? 2.9 : (m.isElite ? 1.6 : 1.35);
     const sw = U_FRAME_W * S, sh = U_FRAME_H * S;
@@ -17484,6 +17735,17 @@ function updatePlayer(dt) {
     p.hp = Math.min(p.stats.hpMax, p.hp + p.stats.hpMax * p.stats.auraHpRegenPct * dt);
   }
 
+  // 世界BOSS 击飞眩晕：期间无法移动
+  if (p.stun > 0) {
+    p.stun = Math.max(0, p.stun - dt);
+    if (p.knock && p.knock.t > 0) {
+      p.knock.t -= dt;
+      const kk = p.knock;
+      p.x += kk.vx * dt; p.y += kk.vy * dt;
+      kk.vx *= 0.88; kk.vy *= 0.88;
+    }
+    return;
+  }
   // 移动：方向键 / 触屏摇杆 / 按住右键跟随鼠标
   let mx = 0, my = 0;
   if (Input.keys['arrowleft'] || Input.keys['arrowright'] || Input.keys['arrowup'] || Input.keys['arrowdown']) G.moveTarget = null;
@@ -17901,6 +18163,7 @@ function stepGame(dt) {
   updateBattlePet(dt);
   if (G.wb && G.wb.active) {
     G.wb.t -= dt;
+    if (typeof updateWbSkills === 'function') updateWbSkills(dt);
     if (G.wb.t <= 0) {
       G.wb.t = 0;
       G.wb.active = false;

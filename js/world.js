@@ -73,7 +73,7 @@ function enterRoom(roomId) {
     if (room.wb) {
       // 世界 BOSS：只刷 1 只本体，无小怪、不刷新
       const bd = DATA.WORLD_BOSSES[room.wbIdx];
-      const bp2 = { x: W / 2, y: H * 0.32 };
+      const bp2 = { x: W / 2, y: H * 0.42 };
       const b2 = makeMonster(bd.boss, bp2.x, bp2.y, true, 45, 'normal');
       b2.hp = bd.hp; b2.hpMax = bd.hp;
       b2.atk = bd.atk;
@@ -360,6 +360,23 @@ function updateMonsters(dt) {
   }
 }
 
+function wbRainHit(pr) {
+  const p = G.player;
+  if (!p || p.dead) return;
+  const d = Math.hypot(p.x - pr.x, p.y - pr.y);
+  if (typeof burst === 'function') burst(pr.x, pr.y, '#ff7a2a', 8, 160);
+  if (d > (pr.radius || 60)) return;                 // 没站在火圈里
+  if (typeof wbPlayerDodge === 'function' && wbPlayerDodge(p)) {
+    floatText(p.x, p.y - 34, '闪避!', '#8fd4ff', 18);
+    return;
+  }
+  const dmg = Math.round(p.stats.hpMax * 0.06 + 500);
+  p.hp -= dmg;
+  p.burn = { pct: 0.005, t: 10 };                    // 每秒 0.5% 最大生命，持续 10 秒
+  floatText(p.x, p.y - 30, '🔥-' + Number(dmg).toLocaleString('en-US'), '#ff7a2a', 18);
+  if (p.hp <= 0 && typeof playerDie === 'function') playerDie();
+}
+
 function updateProjectiles(dt) {
   const w = G.world;
   for (const pr of w.projectiles) {
@@ -367,6 +384,14 @@ function updateProjectiles(dt) {
     pr.x += pr.vx * dt;
     pr.y += pr.vy * dt;
     pr.life -= dt;
+    if (pr.isWbRain) {
+      if (pr.life <= 0) {
+        pr.dead = true;
+        wbRainHit(pr);
+        continue;
+      }
+      continue;                      // 火雨不参与普通碰撞
+    }
     if (pr.life <= 0 || pr.x < 0 || pr.y < 0 || pr.x > w.W || pr.y > w.H) { pr.dead = true; continue; }
     for (const m of w.monsters) {
       if (!m.alive) continue;

@@ -224,6 +224,104 @@ function playerDie() {
   setTimeout(() => { p.dead = false; p.hp = p.stats.hpMax; p.mp = p.stats.mpMax; enterRoom(TOWN); }, 900);
 }
 
+
+/* ================= 世界BOSS 技能 ================= */
+/* 左突右撞：进入 20 秒后发动，冷却 30 秒；击飞 + 眩晕 1.5 秒 + 削 20% 最大生命（闪避有效）
+   漫天火雨：进入 10 秒后发动，冷却 25 秒；以玩家为中心落火球，固定伤害 + 燃烧 0.5%/秒 持续 10 秒（闪避有效） */
+function wbInitSkills() {
+  G.wb = G.wb || {};
+  G.wb.sk = { charge: 20, rain: 10, phase: null, phaseT: 0, rainLeft: 0, rainTick: 0, cx: 0, cy: 0 };
+}
+function wbPlayerDodge(p) {
+  const dodge = Math.min(0.6, p.stats.dodge || 0);
+  return Math.random() < dodge;
+}
+function updateWbSkills(dt) {
+  const p = G.player, w = G.world;
+  if (!p || !w || !G.wb) return;
+  if (!G.wb.sk) wbInitSkills();
+  const sk = G.wb.sk;
+  const boss = w.monsters.find(m => m.alive && m.isWorldBoss);
+  if (!boss) return;
+
+  if (sk.phase === 'telegraph') {
+    sk.phaseT -= dt;
+    boss.charging = true;
+    boss.chargeAng = Math.atan2(p.y - boss.y, p.x - boss.x);
+    if (sk.phaseT <= 0) { sk.phase = 'dash'; sk.phaseT = 0.45; }
+  } else if (sk.phase === 'dash') {
+    sk.phaseT -= dt;
+    const spd = 900;
+    boss.x += Math.cos(boss.chargeAng) * spd * dt;
+    boss.y += Math.sin(boss.chargeAng) * spd * dt;
+    if (Math.hypot(p.x - boss.x, p.y - boss.y) < boss.r + p.r + 16) {
+      wbChargeHit(p, boss);
+      sk.phase = null; boss.charging = false;
+    } else if (sk.phaseT <= 0) { sk.phase = null; boss.charging = false; }
+  } else {
+    sk.charge -= dt;
+    if (sk.charge <= 0) {
+      sk.charge = 30;
+      sk.phase = 'telegraph';
+      sk.phaseT = 0.75;
+      if (typeof toast === 'function') toast('⚠ 世界BOSS 正在蓄力：左突右撞！');
+    }
+  }
+
+  // 漫天火雨
+  if (sk.rainLeft > 0) {
+    sk.rainTick -= dt;
+    if (sk.rainTick <= 0) {
+      sk.rainTick = 0.16;
+      sk.rainLeft--;
+      const ang = Math.random() * Math.PI * 2, rad = 30 + Math.random() * 150;
+      w.projectiles.push({
+        x: sk.cx + Math.cos(ang) * rad, y: sk.cy + Math.sin(ang) * rad - 260,
+        vx: 0, vy: 620, life: 1.4, dead: false, isWbRain: true, dmg: 0,
+        color: '#ff7a2a', r: 12, radius: 62
+      });
+    }
+  } else {
+    sk.rain -= dt;
+    if (sk.rain <= 0) {
+      sk.rain = 25;
+      sk.cx = p.x; sk.cy = p.y;
+      sk.rainLeft = 10; sk.rainTick = 0;
+      if (typeof toast === 'function') toast('🔥 世界BOSS 施放：漫天火雨！');
+    }
+  }
+
+  // 燃烧 DoT
+  if (p.burn && p.burn.t > 0) {
+    p.burn.t -= dt;
+    const dmg = p.stats.hpMax * p.burn.pct * dt;
+    p.hp -= dmg;
+    if (Math.random() < dt * 3 && typeof floatText === 'function') {
+      floatText(p.x + (Math.random() * 30 - 15), p.y - 26, '🔥' + Math.round(dmg), '#ff7a2a', 12);
+    }
+    if (p.burn.t <= 0) p.burn = null;
+    if (p.hp <= 0 && typeof playerDie === 'function') playerDie();
+  }
+}
+
+function wbChargeHit(p, boss) {
+  if (wbPlayerDodge(p)) {
+    if (typeof floatText === 'function') floatText(p.x, p.y - 34, '闪避!', '#8fd4ff', 20);
+    return;
+  }
+  const dmg = Math.round(p.stats.hpMax * 0.20);
+  p.hp -= dmg;
+  p.stun = 1.5;
+  const ang = Math.atan2(p.y - boss.y, p.x - boss.x);
+  p.knock = { vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, t: 0.35 };
+  if (typeof floatText === 'function') {
+    floatText(p.x, p.y - 34, '击飞 -' + fmtNum(dmg), '#ff5a4a', 20);
+  }
+  if (typeof shake === 'function') shake(14);
+  if (p.hp <= 0 && typeof playerDie === 'function') playerDie();
+}
+function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+
 /* ---------------- 普通攻击 ---------------- */
 function playerAttack() {
   const p = G.player;

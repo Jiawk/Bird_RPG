@@ -848,8 +848,136 @@ function drawMonster(m) {
 
   let drawn = false;
 
+
+/* ================= 世界BOSS 像素立绘 ================= */
+const WB_ART = {};
+function wbArtCanvas(key) {
+  if (WB_ART[key]) return WB_ART[key];
+  const S = 96;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const rect = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const sym = (x, y, w, h, c) => { rect(x, y, w, h, c); rect(S - x - w, y, w, h, c); };
+  const ell = (cx, cy, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 6.283); g.fill(); };
+
+  if (key === 'bossWb1') {
+    // 熔火领主：黑岩躯体 + 熔岩裂缝 + 火焰王冠
+    ell(48, 74, 26, 10, '#120a06');
+    rect(30, 40, 36, 34, '#2a1a12');
+    rect(34, 34, 28, 10, '#3a2418');
+    sym(20, 30, 10, 22, '#241608');          // 肩甲
+    sym(14, 24, 8, 14, '#160e07');
+    sym(22, 26, 8, 6, '#4a2c1a');
+    rect(28, 30, 40, 4, '#4a2c1a');
+    // 裂缝
+    for (let i = 0; i < 7; i++) {
+      const x = 32 + (i * 7) % 30, y = 48 + (i % 3) * 8;
+      rect(x, y, 3, 6, i % 2 ? '#ff5a24' : '#ff9a2e');
+    }
+    rect(40, 44, 16, 12, '#1a0f08');
+    rect(44, 47, 8, 6, '#ffcf5a');           // 核心
+    // 眼
+    sym(38, 36, 6, 5, '#ffe27a');
+    sym(36, 35, 8, 7, '#ff3b1a');
+    sym(38, 36, 6, 5, '#ffe27a');
+    // 火冠
+    for (let i = 0; i < 5; i++) {
+      const h = 10 + (i % 2) * 8;
+      rect(30 + i * 8, 18 - h, 6, h + 8, i % 2 ? '#ff7a2a' : '#ffb347');
+    }
+    rect(34, 14, 28, 8, '#ff5a24');
+    sym(10, 40, 6, 10, '#ff7a2a');            // 手臂
+    sym(18, 52, 8, 10, '#2a1a12');
+  } else if (key === 'bossWb2') {
+    // 深渊君主：紫黑魔躯 + 独眼 + 触须
+    ell(48, 76, 28, 10, '#12071a');
+    rect(32, 38, 32, 36, '#2c1140');
+    rect(36, 30, 24, 12, '#3a1754');
+    sym(20, 34, 12, 26, '#241038');           // 肩
+    sym(12, 40, 8, 14, '#180a24');
+    sym(22, 32, 6, 8, '#5a2a80');
+    // 独眼
+    ell(48, 46, 11, 9, '#12081a');
+    ell(48, 46, 8, 7, '#ffd24a');
+    ell(48, 46, 4, 5, '#ff3b8a');
+    rect(46, 42, 3, 3, '#fff');
+    // 触须
+    for (let i = 0; i < 6; i++) {
+      const x = 26 + i * 8, h = 10 + (i % 3) * 6;
+      rect(x, 74, 5, h, i % 2 ? '#7a3ab0' : '#4a1f6b');
+      rect(x - 1, 74 + h, 7, 4, '#a86ae0');
+    }
+    // 角
+    sym(30, 18, 5, 14, '#8a4fd0');
+    sym(26, 12, 5, 10, '#a86ae0');
+    rect(42, 16, 12, 8, '#6a30a0');
+    // 胸口符文
+    rect(44, 56, 8, 8, '#1a0824');
+    rect(46, 58, 4, 4, '#c06bff');
+  } else {
+    // 虚空之影：骨龙
+    ell(48, 80, 30, 8, '#0d0614');
+    // 翅膀
+    g.fillStyle = '#3a1a52';
+    g.beginPath(); g.moveTo(30, 40); g.lineTo(6, 20); g.lineTo(12, 52); g.lineTo(30, 58); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(66, 40); g.lineTo(90, 20); g.lineTo(84, 52); g.lineTo(66, 58); g.closePath(); g.fill();
+    g.fillStyle = '#4d2370';
+    g.beginPath(); g.moveTo(30, 44); g.lineTo(14, 30); g.lineTo(18, 50); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(66, 44); g.lineTo(82, 30); g.lineTo(78, 50); g.closePath(); g.fill();
+    // 躯干
+    rect(36, 40, 24, 34, '#2b1340');
+    rect(40, 44, 16, 20, '#3a1a52');
+    // 颈与头骨
+    rect(44, 26, 8, 16, '#3a1a52');
+    rect(38, 14, 20, 14, '#4a2568');
+    rect(40, 26, 16, 6, '#2b1340');
+    // 眼与口
+    rect(41, 19, 5, 4, '#ff5ad4');
+    rect(50, 19, 5, 4, '#ff5ad4');
+    for (let i = 0; i < 5; i++) rect(41 + i * 3, 27, 2, 3, '#ffe9a8');
+    // 角
+    rect(34, 8, 4, 10, '#a06ad8'); rect(58, 8, 4, 10, '#a06ad8');
+    // 尾
+    rect(58, 66, 4, 16, '#2b1340'); rect(62, 78, 12, 4, '#3a1a52');
+    // 腿
+    rect(38, 70, 6, 12, '#1a0a26'); rect(52, 70, 6, 12, '#1a0a26');
+    // 虚空符文
+    for (let i = 0; i < 4; i++) rect(44 + (i % 2) * 6, 48 + Math.floor(i / 2) * 8, 4, 4, '#c06bff');
+  }
+  WB_ART[key] = cv;
+  return cv;
+}
+
+function drawWorldBossSprite(m, gx, gy, r) {
+  const cv = wbArtCanvas(m.kind);
+  const scale = Math.max(2, Math.round((r * 3.4) / 96));
+  const w = 96 * scale, h = 96 * scale;
+  const bob = Math.sin(G.time * 2.2 + m.phase) * 3;
+  CTX.save();
+  CTX.imageSmoothingEnabled = false;
+  // 光晕
+  const col = m.kind === 'bossWb1' ? '255,120,40' : (m.kind === 'bossWb2' ? '170,80,255' : '255,90,212');
+  const aura = CTX.createRadialGradient(gx, gy, r * 0.6, gx, gy, r * 2.6);
+  aura.addColorStop(0, `rgba(${col},.30)`);
+  aura.addColorStop(1, `rgba(${col},0)`);
+  CTX.fillStyle = aura;
+  CTX.beginPath(); CTX.arc(gx, gy, r * 2.6, 0, 6.283); CTX.fill();
+  CTX.globalAlpha = .28;
+  CTX.fillStyle = '#000';
+  CTX.beginPath(); CTX.ellipse(gx, gy + 2, w * 0.34, h * 0.10, 0, 0, 6.283); CTX.fill();
+  CTX.globalAlpha = 1;
+  CTX.drawImage(cv, gx - w / 2, gy - h + 10 + bob, w, h);
+  CTX.restore();
+}
+
   const MON_IDX = { centaur:8, kobold:9, grunt:10, skeleton:11, doomguard:12, abyssal:13,
     lightspawn:14, vrykul:15, valkyr:16, titanforged:17, naaru:18, voidlord:19 };
+  if (m.isWorldBoss) {
+    drawWorldBossSprite(m, gx, gy, r);
+    drawn = true;
+  }
   if (!drawn && imgReady('units')) {
     const S = m.isBoss ? 2.9 : (m.isElite ? 1.6 : 1.35);
     const sw = U_FRAME_W * S, sh = U_FRAME_H * S;

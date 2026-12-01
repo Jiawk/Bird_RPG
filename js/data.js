@@ -1361,6 +1361,10 @@ DATA.SOUL_DROP = 0.020;
    blade   死灵刀：10 个魂器碎片合成
    其余 5 件：兑换码（后续签到等活动开放） */
 DATA.SOUL_FRAGMENT_COST = 10;
+/* 每件魂器用碎片合成需要多少个（所有魂器都可以合成） */
+DATA.SOUL_CRAFT_COST = {
+  blade: 10, armilla: 30, spear: 30, wood: 30, vase: 30, feather: 30, scythe: 30
+};
 DATA.SOUL_BY_LOTTERY = 'armilla';
 DATA.SOUL_BY_FRAGMENT = 'blade';
 /* 魂器碎片：按难度 1% / 2% / 3%（和宠物缰绳同一套规则） */

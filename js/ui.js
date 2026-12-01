@@ -1762,6 +1762,7 @@ function townMapHtml(zone) {
   html += '<div style="font-size:12px;color:#8f8570;margin:10px 0 8px">选择房间，再选难度进入</div><div class="room-pick">';
   DATA.ROOMS.forEach((r, i) => {
     if (r.daily) return;                  // 每日副本从传送员进入
+    if (r.wb) return;                     // 世界BOSS 只能从挑战入口进入
     const rz = r.zone || 'main';
     if (z === 'holy' ? rz !== 'holy' : rz === 'holy') return;
     const unlocked = (rz === 'holy') ? (p.level >= (r.reqLv || 1)) : p.unlocked.includes(i);
@@ -2612,7 +2613,13 @@ function doLottery(times) {
 
 function smithHtml() {
   const p = G.player;
-  const enh = `<div class="npc-row" style="margin-bottom:10px"><div>
+  const shard = p.materials.soulShard || 0;
+  const ener = p.materials.soulEner || 0;
+  const conv = `<div class="npc-row" style="margin-bottom:10px"><div>
+    <div class="nr-name" style="color:#b0e4ff">魂器碎片 → 魂能（1:1）</div>
+    <div class="nr-info">持有 碎片 <b>${shard}</b> / 魂能 <b>${ener}</b>　（不可反向兑换）</div></div>
+    <button data-shard-conv="1" style="border-color:#4a9eff;color:#8fd4ff" ${shard > 0 ? '' : 'disabled'}>兑换</button></div>`;
+  const enh = conv + `<div class="npc-row" style="margin-bottom:10px"><div>
     <div class="nr-name">装备强化</div>
     <div class="nr-info">消耗金币 + 强化石提升装备，最高 +15</div></div>
     <button data-act-enhance style="border-color:#d4af37;color:#ffd24a">打开</button></div>`;
@@ -4125,12 +4132,14 @@ function soulHtml() {
     html += `<div class="sl-get">
       <div class="sl-get-t">获取方式</div>
       <div class="sl-get-v">${soulHowTo(sd.key)}</div>`;
-    if (sd.key === DATA.SOUL_BY_FRAGMENT) {
-      const can = shard >= DATA.SOUL_FRAGMENT_COST;
-      html += `<div class="sl-get-bar"><i style="width:${Math.min(100, shard / DATA.SOUL_FRAGMENT_COST * 100)}%"></i></div>
-        <div class="sl-get-n">碎片 ${shard} / ${DATA.SOUL_FRAGMENT_COST}</div>
-        <button class="sl-btn${can ? '' : ' off'}" data-soul-craft="1" ${can ? '' : 'disabled'}>碎片合成</button>`;
-    } else if (sd.key === DATA.SOUL_BY_LOTTERY) {
+    {
+      const need = (DATA.SOUL_CRAFT_COST && DATA.SOUL_CRAFT_COST[sd.key]) || 30;
+      const can = shard >= need;
+      html += `<div class="sl-get-bar"><i style="width:${Math.min(100, shard / need * 100)}%"></i></div>
+        <div class="sl-get-n">碎片 ${shard} / ${need}</div>
+        <button class="sl-btn${can ? '' : ' off'}" data-soul-craft="${sd.key}" ${can ? '' : 'disabled'}>碎片合成</button>`;
+    }
+    if (sd.key === DATA.SOUL_BY_LOTTERY) {
       html += `<div class="sl-get-n">去「抽奖专员 · 李准」抽奖，重复获得会给魂能 ×10</div>`;
     }
     html += `</div>`;
@@ -5725,6 +5734,19 @@ function mountSound(key) {
     toast(`进入 ${room.name}（今日剩余 ${dailyLeft(G.player, room.dailyKey)} 次）`);
     saveGame();
   });
+  body.querySelectorAll('[data-shard-conv]').forEach(b => b.onclick = () => {
+    const p = G.player;
+    const n = p.materials.soulShard || 0;
+    if (n <= 0) { toast('没有魂器碎片'); return; }
+    const ask = prompt(`持有 ${n} 个魂器碎片，要兑换多少个魂能？（1:1）`, String(n));
+    const k = Math.min(n, Math.max(1, parseInt(ask, 10) || 0));
+    if (!k) return;
+    p.materials.soulShard = n - k;
+    p.materials.soulEner = (p.materials.soulEner || 0) + k;
+    saveGame(); toast(`已兑换：碎片 -${k}　魂能 +${k}`);
+    logMsg(`🔁 魂器碎片 → 魂能 ×${k}`, 'loot');
+    openModal('smith', '铁匠 · 范在英', smithHtml());
+  });
   body.querySelectorAll('[data-statue]').forEach(b => b.onclick = () => {
     const k = b.dataset.statue;
     closeModal();
@@ -5733,7 +5755,9 @@ function mountSound(key) {
       const p = G.player;
       if (p.level < 50) { toast('需要等级 50 级才能挑战巫妖王'); return; }
       if (p.dead) return;
+      if (p.lichDone === todayStr()) { toast('巫妖王今天已经被击败过了，明天 0 点再来'); return; }
       p.hp = p.stats.hpMax; p.mp = p.stats.mpMax;
+      G.lichFight = true;
       enterRoom(6);
       bigAnnounce('❄ 巫妖王 · 阿尔萨斯 降临', '#8fd8ff');
       logMsg('⚠ 你踏入了冰封王座，巫妖王正在等你', 'rare');
@@ -5975,7 +5999,7 @@ function mountSound(key) {
     openModal('activity', '日常活跃', activityHtml());
   });
   body.querySelectorAll('[data-soul-craft]').forEach(b => b.onclick = () => {
-    const r = soulCraft(G.player);
+    const r = soulCraft(G.player, b.dataset.soulCraft);
     if (!r.ok) { toast(r.msg); return; }
     const sd = DATA.SOULS.find(x => x.key === r.key);
     if (typeof Sfx !== 'undefined') Sfx.play('success');

@@ -104,6 +104,18 @@ function enterRoom(roomId) {
     } else {
       spawnWave(room);
       spawnBoss(room);
+      if (G.lichFight) {
+        const wb2 = DATA.WORLD_BOSSES[1];
+        w.monsters.filter(m => m.isBoss).forEach(m => {
+          m.hp = wb2.hp; m.hpMax = wb2.hp;
+          m.atk = wb2.atk; m.armor = wb2.armor;
+          m.wbCap = wb2.cap; m.wbDps = wb2.dps;
+          m.pctHp = Math.min(wb2.hp, DATA.WB_PCT_REF || wb2.hp);
+          m.isLichBoss = true;
+          m.name = '巫妖王 · 阿尔萨斯';
+        });
+        G.lichFight = false;
+      }
     }
   }
   p.dir = -Math.PI / 2;

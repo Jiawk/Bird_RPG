@@ -2007,10 +2007,12 @@ function soulGrant(p, key) {
   return { ok:true, soul: sd };
 }
 /* 死灵刀：10 个碎片合成 */
-function soulCraft(p) {
-  const key = DATA.SOUL_BY_FRAGMENT;
-  if (soulOwned(p, key)) return { ok:false, msg:'已经拥有死灵刀' };
-  const need = DATA.SOUL_FRAGMENT_COST;
+function soulCraft(p, craftKey) {
+  const key = craftKey || DATA.SOUL_BY_FRAGMENT;
+  const sd = DATA.SOULS.find(x => x.key === key);
+  if (!sd) return { ok:false, msg:'没有这件魂器' };
+  if (soulOwned(p, key)) return { ok:false, msg:`已经拥有【${sd.name}】` };
+  const need = (DATA.SOUL_CRAFT_COST && DATA.SOUL_CRAFT_COST[key]) || 30;
   const have = p.materials.soulShard || 0;
   if (have < need) return { ok:false, msg:`碎片不足（${have}/${need}）` };
   p.materials.soulShard = have - need;

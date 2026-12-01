@@ -747,6 +747,13 @@ function monsterDie(m) {
   p.kills++;
   if (m.isBoss) {
     p.bossKills++;
+    if (m.isLichBoss) {
+      p.lichDone = todayStr();
+      p.materials.soulShard = (p.materials.soulShard || 0) + 1;
+      if (typeof toast === 'function') toast('🏆 巫妖王已击败：魂器碎片 ×1');
+      if (typeof logMsg === 'function') logMsg('🏆 击败巫妖王，获得魂器碎片 ×1', 'loot');
+      if (typeof saveGame === 'function') saveGame();
+    }
     if (m.isWorldBoss && typeof wbFinish === 'function') {
       const _wbr = wbFinish(p, m.wbIdx, true);
       if (_wbr && _wbr.got && _wbr.got.length) {

@@ -794,7 +794,7 @@ PET-VAM-6GAAA   PET-VAM-7MAAA   PET-VAM-8SAAA   PET-VAM-9XAAA   PET-VAM-104AAA
 
 
 PET-TRU-1SAAA   PET-TRU-2XA3A   PET-TRU-34AA2   PET-TRU-49AAA   PET-TRU-5EAAA
-PET-TRU-6KAAA   PET-TRU-7QAAA   PET-TRU-8VAAA   PET-TRU-92AAA   PET-TRU-107AAA
+PET-TRU-6KAAA   PET-TRU-7QAAA   PET-TRU-8VAAA   PET-TRU-92AAA
 荆棘光环 · 荆棘之种
 
 代码块
@@ -1026,7 +1026,7 @@ MNT-SRN-66AAA  MNT-SRN-79AAA  MNT-SRN-8CA2A  MNT-SRN-9FAAA  MNT-SRN-10JAAA
 
   【破晓枪】
     SOL-SPR-RBEC   SOL-SPR-5YY6   SOL-SPR-89EE   SOL-SPR-ERTQ   SOL-SPR-D37J
-    SOL-SPR-22DC   SOL-SPR-SEES   SOL-SPR-A4UL   SOL-SPR-TY4A   SOL-SPR-UVH7
+    SOL-SPR-22DC   SOL-SPR-SEES   SOL-SPR-A4UL   SOL-SPR-TY4A
 
   【空桑之木】
     SOL-WOD-J67X   SOL-WOD-6JQX   SOL-WOD-VYXX   SOL-WOD-49JB   SOL-WOD-H4K5
@@ -1099,3 +1099,48 @@ MNT-SRN-66AAA  MNT-SRN-79AAA  MNT-SRN-8CA2A  MNT-SRN-9FAAA  MNT-SRN-10JAAA
   js/combat.js damageMonster 内的护甲减伤 → 每秒上限 → 单次上限
   js/ui.js     challengeHtml / worldBossHtml / enterWorldBoss
   调试：右上角「设置 · N」面板 →「重置今日世界BOSS次数」
+
+================================================================================
+[2026-12-01] 战斗调整 + 魂器/魂能/碎片 获取总表
+================================================================================
+一、世界BOSS 副本入口收敛
+  主城「选择关卡」列表不再显示世界BOSS（熔火领主/深渊君主/虚空之影）
+  只能从主城 NPC「挑战入口」→「世界 BOSS」进入
+
+二、巫妖王 · 阿尔萨斯（冰封王座）
+  · 每天只能成功挑战 1 次（p.lichDone = 当天日期，次日 0 点刷新）
+  · 属性等同世界BOSS 2（深渊君主）：生命 100M · 护甲 20000 · 攻击 3500
+    单次伤害上限 5% · 每秒承伤上限 4%
+  · 挑战成功奖励：魂器碎片 ×1
+
+三、魂能 / 魂器碎片 获取方式与概率（唯一来源：BOSS 掉落）
+
+  材料        掉落来源      简单    困难    地狱    每次数量
+  ------------------------------------------------------------------
+  魂能        任意 BOSS 1    2.0%    2.7%    3.6%    1
+  魂器碎片    任意 BOSS 1    1.0%    2.0%    3.0%    1
+
+  另有固定来源：
+  · 巫妖王 · 阿尔萨斯 首胜（每天 1 次）→ 魂器碎片 ×1
+  · 日常活跃三项全清 → 魂能 ×1（+ 源晶 ×1 + 宠物缰绳 ×1）
+  · 世界BOSS 3 号「虚空之影」通关 → 魂能 ×1
+
+  魂能 与 魂器碎片 的换算：
+  · 锻造台「魂器碎片 → 魂能」1:1 单向兑换（可指定数量）
+  · 魂能 不能兑换魂器碎片
+
+四、魂器获取：兑换码 + 碎片合成 双通道
+
+  魂器        兑换码    碎片合成（魂器碎片数量）
+  --------------------------------------------------
+  死灵刀      无        10
+  浑天仪      无        30（也可抽奖 0.5%）
+  破晓枪      有        30
+  空桑之木    有        30
+  流云瓶      有        30
+  孔雀翎      有        30
+  噬魂刃      有        30
+
+  · 兑换码：见上文「七、兑换码」，每件 10 个，一码一用
+  · 碎片合成：魂器页未获得状态下显示进度条 +「碎片合成」按钮
+  · 两种方式任选其一，已拥有后不可重复获得

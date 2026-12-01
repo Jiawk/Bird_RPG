@@ -14273,6 +14273,11 @@ function debugTogglesHtml() {
     </div>
 
     <div class="npc-row"><div>
+      <div class="nr-name" style="color:#ff7a9a">重置今日世界BOSS次数</div>
+      <div class="nr-info">把「今日已通关」清空，可以重新挑战（永久进度保留）</div></div>
+      <button data-dbg-wbreset="1" style="border-color:#ff5a8a;color:#ffb0c0">重置</button></div>
+
+    <div class="npc-row"><div>
       <div class="nr-name" style="color:#ff3b3b">获取特戒 ×8（每种）</div>
       <div class="nr-info">每种 8 枚，够合成到 3 星</div></div>
       <button data-dbg-rings="8" style="border-color:#ff3b3b;color:#ff8a8a">发放</button></div>
@@ -16192,6 +16197,16 @@ function mountSound(key) {
     saveGame();
     toast(`已发放传家宝【${w.alias}】`);
     logMsg(`🛠 调试：发放传家宝 ${w.alias}`, 'loot');
+    openModal('debug', '调试面板 · N', debugHtml());
+  });
+  body.querySelectorAll('[data-dbg-wbreset]').forEach(b => b.onclick = () => {
+    const p = G.player;
+    wbEnsure(p);
+    p.wboss.clearedToday = false;
+    p.wboss.date = todayStr();
+    saveGame();
+    toast('已重置今日世界BOSS次数');
+    logMsg('🛠 调试：重置今日世界BOSS次数', 'loot');
     openModal('debug', '调试面板 · N', debugHtml());
   });
   body.querySelectorAll('[data-dbg-pet]').forEach(b => b.onclick = () => {

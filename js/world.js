@@ -78,6 +78,7 @@ function enterRoom(roomId) {
       b2.hp = bd.hp; b2.hpMax = bd.hp;
       b2.atk = bd.atk;
       b2.armor = bd.armor;
+      b2.wbCap = bd.cap || 0;
       b2.name = bd.name;
       b2.isWorldBoss = true;
       b2.wbIdx = room.wbIdx;

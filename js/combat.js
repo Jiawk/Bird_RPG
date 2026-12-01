@@ -90,6 +90,11 @@ function damageMonster(m, amount, type, isDot) {
     const dr = m.armor / (m.armor + 20000);
     dmg *= (1 - dr);
   }
+  // 世界BOSS：单次伤害上限（按最大生命百分比）
+  if (!isDot && m.wbCap > 0) {
+    const cap = Math.max(1, m.hpMax * m.wbCap);
+    if (dmg > cap) dmg = cap;
+  }
   dmg = Math.max(1, Math.round(dmg));
   // 天赋：绝杀之力（普攻与技能均可触发，BOSS 免疫）
   if (!isDot && typeof talentEffect === 'function' && !m.isBoss) {

@@ -2969,3 +2969,5 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 @keyframes wbPulse{0%,100%{opacity:1}50%{opacity:.45}}
 .wb-rw{font-size:10.5px;color:#8f8570;margin-top:3px}
 .wb-rw b{color:#5fdc4a}
+.wb-cap{font-size:10.5px;color:#ff9a8a;margin-top:3px}
+.wb-cap b{color:#ff5a5a}

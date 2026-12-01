@@ -4233,7 +4233,9 @@ function worldBossHtml() {
       <div class="wb-main">
         <div class="wb-nm" style="color:${b.color}">${b.name}<span class="wb-state">${state}</span></div>
         <div class="wb-desc">${b.desc}</div>
-        <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>　攻击 <b>${fmt(b.atk)}</b></div>
+        <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>
+          （减伤 ${((b.armor / (b.armor + 20000)) * 100).toFixed(0)}%）　攻击 <b>${fmt(b.atk)}</b></div>
+        ${b.cap ? `<div class="wb-cap">单次伤害上限 <b>${(b.cap * 100).toFixed(0)}%</b>（${fmt(Math.round(b.hp * b.cap))}）· 斩杀无效</div>` : ''}
         <div class="wb-rw">通关奖励：<b>${rwTxt}</b></div>
       </div>
       ${canGo

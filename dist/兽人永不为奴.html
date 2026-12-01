@@ -2976,6 +2976,8 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 @keyframes wbPulse{0%,100%{opacity:1}50%{opacity:.45}}
 .wb-rw{font-size:10.5px;color:#8f8570;margin-top:3px}
 .wb-rw b{color:#5fdc4a}
+.wb-cap{font-size:10.5px;color:#ff9a8a;margin-top:3px}
+.wb-cap b{color:#ff5a5a}
 
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
@@ -4652,17 +4654,17 @@ DATA.WB_TIME = 60;
 /* 血量按「40s 打掉第三只」反推：DPS ≈ 攻击 40207 × 暴击期望 2.78 × 攻速 32.8 ≈ 367 万/秒
    boss3 护甲 10000 → 减伤 33.3% → 有效 DPS 244 万 → 98M 血量 ≈ 40 秒 */
 DATA.WORLD_BOSSES = [
-  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:4000,
+  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:8000, cap:0,
     color:'#ff7a3c', desc:'烈焰缠身，血量最薄的一只' },
-  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:7000,
+  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:20000, cap:0.03,
     color:'#b45cff', desc:'深渊之力，攻防全面强化' },
-  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:3000000000, atk:4500, armor:10000,
+  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:30000000000, atk:4500, armor:50000, cap:0.01,
     color:'#ff3b8a', desc:'虚空尽头，最厚血最硬甲' }
 ];
 /* 世界 BOSS 本体现在走独立数值，不吃难度倍率 */
-DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:200000000, atk:2500, armor:4000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
-DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:800000000, atk:3500, armor:7000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
-DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:3000000000, atk:4500, armor:10000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
+DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:200000000, atk:2500, armor:8000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
+DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:800000000, atk:3500, armor:20000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
+DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:30000000000, atk:4500, armor:50000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
 
 /* 击杀奖励（每只每天只能领一次，成功当天不再可进） */
 DATA.WB_REWARD = [
@@ -7688,6 +7690,7 @@ function enterRoom(roomId) {
       b2.hp = bd.hp; b2.hpMax = bd.hp;
       b2.atk = bd.atk;
       b2.armor = bd.armor;
+      b2.wbCap = bd.cap || 0;
       b2.name = bd.name;
       b2.isWorldBoss = true;
       b2.wbIdx = room.wbIdx;
@@ -8145,6 +8148,11 @@ function damageMonster(m, amount, type, isDot) {
   if (!isDot && m.armor) {
     const dr = m.armor / (m.armor + 20000);
     dmg *= (1 - dr);
+  }
+  // 世界BOSS：单次伤害上限（按最大生命百分比）
+  if (!isDot && m.wbCap > 0) {
+    const cap = Math.max(1, m.hpMax * m.wbCap);
+    if (dmg > cap) dmg = cap;
   }
   dmg = Math.max(1, Math.round(dmg));
   // 天赋：绝杀之力（普攻与技能均可触发，BOSS 免疫）
@@ -14999,7 +15007,9 @@ function worldBossHtml() {
       <div class="wb-main">
         <div class="wb-nm" style="color:${b.color}">${b.name}<span class="wb-state">${state}</span></div>
         <div class="wb-desc">${b.desc}</div>
-        <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>　攻击 <b>${fmt(b.atk)}</b></div>
+        <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>
+          （减伤 ${((b.armor / (b.armor + 20000)) * 100).toFixed(0)}%）　攻击 <b>${fmt(b.atk)}</b></div>
+        ${b.cap ? `<div class="wb-cap">单次伤害上限 <b>${(b.cap * 100).toFixed(0)}%</b>（${fmt(Math.round(b.hp * b.cap))}）· 斩杀无效</div>` : ''}
         <div class="wb-rw">通关奖励：<b>${rwTxt}</b></div>
       </div>
       ${canGo

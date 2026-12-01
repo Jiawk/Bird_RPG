@@ -566,24 +566,24 @@ DATA.LOTTERY = {
   cost1: 10,        // 单抽消耗 BOSS 击杀凭证
   cost10: 100,      // 十连消耗
   prizes: [
-    { id:'relic', short:'圣物', icon:'🏆',  name:'圣物套装·随机一件', prob:0.01, color:'#ffd24a', kind:'relic',
+    { id:'relic', short:'圣物', icon:'🏆',  name:'圣物套装·随机一件', prob:0.010235, color:'#ffd24a', kind:'relic',
       desc:'本职业 7 件套中随机 1 件' },
-    { id:'mountwolf', short:'幽灵狼', icon:'🐺', name:'坐骑 · 幽灵狼', prob:0.001, color:'#9fe8ff', kind:'mount',
+    { id:'mountwolf', short:'幽灵狼', icon:'🐺', name:'坐骑 · 幽灵狼', prob:0.001023, color:'#9fe8ff', kind:'mount',
       key:'spectralwolf', dupCrystal:1, desc:'稀有坐骑；重复获得自动兑换为 源晶 ×1' },
-    { id:'mountdragon', short:'多彩巨龙', icon:'🐲', name:'坐骑 · 多彩巨龙', prob:0.0005, color:'#ff9a2e', kind:'mount',
+    { id:'mountdragon', short:'多彩巨龙', icon:'🐲', name:'坐骑 · 多彩巨龙', prob:0.000512, color:'#ff9a2e', kind:'mount',
       key:'dragon', dupCrystal:2, desc:'稀有坐骑；重复获得自动兑换为 源晶 ×2' },
-    { id:'soulArmilla', short:'浑天仪', icon:'◉', name:'魂器 · 浑天仪', prob:0.005, color:'#6fe0b0', kind:'soul',
+    { id:'soulArmilla', short:'浑天仪', icon:'◉', name:'魂器 · 浑天仪', prob:0.005117, color:'#6fe0b0', kind:'soul',
       key:'armilla', dupSoulEner:10, desc:'魂器「浑天仪」；重复获得自动兑换为 魂能 ×10' },
-    { id:'petvoid', short:'虚空幼崽', icon:'🐾', name:'宠物 · 虚空幼崽', prob:0.001, color:'#c08cff', kind:'pet',
+    { id:'petvoid', short:'虚空幼崽', icon:'🐾', name:'宠物 · 虚空幼崽', prob:0.001023, color:'#c08cff', kind:'pet',
       key:'voidling', desc:'唯一宠物来源；重复获得自动兑换为 宠物缰绳 ×2' },
-    { id:'token100', short:'凭证100', icon:'⬢', name:'BOSS击杀凭证 ×100', prob:0.05, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:100 },
-    { id:'token10', short:'凭证10', icon:'⬢',  name:'BOSS击杀凭证 ×10',  prob:0.10, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:10 },
-    { id:'scale10', short:'龙鳞10', icon:'▰',  name:'龙鳞片 ×10',        prob:0.10, color:'#ff9a2e', kind:'mat', key:'scale',     amount:10 },
-    { id:'shard20', short:'碎片20', icon:'▰',  name:'虚空碎片 ×20',      prob:0.10, color:'#b45cff', kind:'mat', key:'shard',     amount:20 },
-    { id:'stone10', short:'强化10', icon:'◆',  name:'强化石 ×10',        prob:0.25, color:'#9aa0a6', kind:'mat', key:'stone',     amount:10 },
-    { id:'protect10', short:'保护10', icon:'◇',name:'强化保护券 ×10',    prob:0.13, color:'#4a9eff', kind:'mat', key:'protect',   amount:10 },
-    { id:'skillT10', short:'技强10', icon:'✦', name:'技能强化券 ×10',    prob:0.13, color:'#3fd45a', kind:'mat', key:'skillT',    amount:10 },
-    { id:'breakT10', short:'突破10', icon:'✧', name:'技能突破券 ×10',    prob:0.13, color:'#b45cff', kind:'mat', key:'breakT',    amount:10 }
+    { id:'token100', short:'凭证100', icon:'⬢', name:'BOSS击杀凭证 ×100', prob:0.020000, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:100 },
+    { id:'token10', short:'凭证10', icon:'⬢',  name:'BOSS击杀凭证 ×10',  prob:0.102350, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:10 },
+    { id:'scale1',  short:'龙鳞1',  icon:'▰',  name:'龙鳞片 ×1',         prob:0.102350, color:'#ff9a2e', kind:'mat', key:'scale',     amount:1 },
+    { id:'shard2',  short:'碎片2',  icon:'▰',  name:'虚空碎片 ×2',       prob:0.102350, color:'#b45cff', kind:'mat', key:'shard',     amount:2 },
+    { id:'stone1',  short:'强化1',  icon:'◆',  name:'强化石 ×1',         prob:0.255875, color:'#9aa0a6', kind:'mat', key:'stone',     amount:1 },
+    { id:'protect1', short:'保护1',  icon:'◇',  name:'强化保护券 ×1',     prob:0.133055, color:'#4a9eff', kind:'mat', key:'protect',   amount:1 },
+    { id:'skillT1',  short:'技强1',  icon:'✦',  name:'技能强化券 ×1',     prob:0.133055, color:'#3fd45a', kind:'mat', key:'skillT',    amount:1 },
+    { id:'breakT1',  short:'突破1',  icon:'✧',  name:'技能突破券 ×1',     prob:0.133055, color:'#b45cff', kind:'mat', key:'breakT',    amount:1 }
   ]
 };
 

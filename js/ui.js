@@ -2297,6 +2297,39 @@ function relicPieceItem(cl, sl) {
 
 
 /* ---------------- 兑换员 / 铁匠 / 设置 ---------------- */
+/* 抽奖概率说明 */
+function lotteryOddsHtml() {
+  const L = DATA.LOTTERY;
+  const total = L.prizes.reduce((a, z) => a + z.prob, 0) || 1;
+  const rows = L.prizes.slice().sort((a, b) => b.prob - a.prob);
+  const fmtP = v => {
+    const pct = v * 100;
+    if (pct >= 1) return pct.toFixed(2) + '%';
+    if (pct >= 0.1) return pct.toFixed(3) + '%';
+    return pct.toFixed(4) + '%';
+  };
+  let html = `<div class="lo-head">
+    <span>奖品与概率</span>
+    <span class="lo-sub">单抽 ${L.cost1} 凭证　十连 ${L.cost10} 凭证</span>
+  </div>
+  <div class="lo-tip">按权重折算的实际概率；同一奖品重复获得会自动折算成材料。</div>
+  <div class="lo-list">`;
+  rows.forEach(z => {
+    html += `<div class="lo-row">
+      <span class="lo-ico" style="color:${z.color}">${z.icon || '●'}</span>
+      <div class="lo-main">
+        <div class="lo-nm" style="color:${z.color}">${z.name}</div>
+        ${z.desc ? `<div class="lo-desc">${z.desc}</div>` : ''}
+      </div>
+      <span class="lo-p" style="color:${z.color}">${fmtP(z.prob / total)}</span>
+    </div>`;
+  });
+  html += `</div>
+  <div class="lo-foot">合计 100%　共 ${L.prizes.length} 种奖品</div>
+  <button class="lo-close" data-lot-odds-close="1">关闭</button>`;
+  return html;
+}
+
 function exchangeHtml() {
   const p = G.player;
   const L = DATA.LOTTERY;
@@ -2328,6 +2361,7 @@ function exchangeHtml() {
   return `<div class="lot-box">
     <div class="lot-head">
       <span>🎰 抽奖转盘</span>
+      <button class="lot-odds-btn" data-lot-odds="1">概率说明</button>
       <span class="lot-tok">BOSS击杀凭证 <b>${fmt(tok)}</b></span>
     </div>
 
@@ -5461,6 +5495,12 @@ function mountSound(key) {
   body.querySelectorAll('[data-soul-sel]').forEach(b => b.onclick = () => {
     G._soulSel = b.dataset.soulSel;
     openModal('soul', '魂器', soulHtml());
+  });
+  body.querySelectorAll('[data-lot-odds]').forEach(b => b.onclick = () => {
+    openModal('lotodds', '抽奖概率说明', lotteryOddsHtml());
+  });
+  body.querySelectorAll('[data-lot-odds-close]').forEach(b => b.onclick = () => {
+    openModal('exchange', '抽奖专员 · 李准', exchangeHtml());
   });
   body.querySelectorAll('[data-ac-claim]').forEach(b => b.onclick = () => {
     const r = activityClaim(G.player);

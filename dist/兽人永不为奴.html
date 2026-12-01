@@ -2878,6 +2878,29 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .cx-ring-btn.off{opacity:.45;cursor:not-allowed}
 @media(max-width:820px){.cx-rings{grid-template-columns:1fr}}
 
+/* ============ 抽奖概率说明 ============ */
+.lot-odds-btn{margin-left:10px;padding:4px 12px;border-radius:3px;cursor:pointer;
+  font-size:11.5px;font-family:var(--serif);border:1px solid #8a6d3b;
+  background:linear-gradient(180deg,rgba(58,47,28,.95),rgba(16,12,7,.98));color:#ffd98a}
+.lot-odds-btn:hover{border-color:#ffd24a;box-shadow:0 0 10px rgba(255,210,74,.35)}
+.lo-head{display:flex;align-items:baseline;gap:10px;margin-bottom:6px;
+  border-bottom:1px solid rgba(138,109,59,.4);padding-bottom:8px}
+.lo-head>span:first-child{font-family:var(--serif);font-size:18px;color:#ffe9a8;letter-spacing:.12em}
+.lo-sub{margin-left:auto;font-size:11.5px;color:#8f8570}
+.lo-tip{font-size:11px;color:#8f8570;margin-bottom:10px}
+.lo-list{display:flex;flex-direction:column;gap:5px;max-height:56vh;overflow-y:auto}
+.lo-row{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:4px;
+  border:1px solid rgba(138,109,59,.28);background:rgba(20,16,9,.8)}
+.lo-ico{font-size:15px;width:18px;flex:0 0 18px;text-align:center}
+.lo-main{flex:1;min-width:0}
+.lo-nm{font-size:12.5px;font-family:var(--serif)}
+.lo-desc{font-size:10.5px;color:#7d7563;margin-top:1px}
+.lo-p{font-size:13px;font-family:var(--serif);white-space:nowrap}
+.lo-foot{text-align:center;font-size:11px;color:#8f8570;margin:8px 0}
+.lo-close{width:100%;padding:9px;border-radius:3px;cursor:pointer;font-family:var(--serif);
+  font-size:15px;letter-spacing:.14em;color:#1a1206;
+  background:linear-gradient(180deg,#ffe9a8,#d4af37);border:1px solid #ffd24a}
+
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
 </head>
@@ -3723,24 +3746,24 @@ DATA.LOTTERY = {
   cost1: 10,        // 单抽消耗 BOSS 击杀凭证
   cost10: 100,      // 十连消耗
   prizes: [
-    { id:'relic', short:'圣物', icon:'🏆',  name:'圣物套装·随机一件', prob:0.01, color:'#ffd24a', kind:'relic',
+    { id:'relic', short:'圣物', icon:'🏆',  name:'圣物套装·随机一件', prob:0.010235, color:'#ffd24a', kind:'relic',
       desc:'本职业 7 件套中随机 1 件' },
-    { id:'mountwolf', short:'幽灵狼', icon:'🐺', name:'坐骑 · 幽灵狼', prob:0.001, color:'#9fe8ff', kind:'mount',
+    { id:'mountwolf', short:'幽灵狼', icon:'🐺', name:'坐骑 · 幽灵狼', prob:0.001023, color:'#9fe8ff', kind:'mount',
       key:'spectralwolf', dupCrystal:1, desc:'稀有坐骑；重复获得自动兑换为 源晶 ×1' },
-    { id:'mountdragon', short:'多彩巨龙', icon:'🐲', name:'坐骑 · 多彩巨龙', prob:0.0005, color:'#ff9a2e', kind:'mount',
+    { id:'mountdragon', short:'多彩巨龙', icon:'🐲', name:'坐骑 · 多彩巨龙', prob:0.000512, color:'#ff9a2e', kind:'mount',
       key:'dragon', dupCrystal:2, desc:'稀有坐骑；重复获得自动兑换为 源晶 ×2' },
-    { id:'soulArmilla', short:'浑天仪', icon:'◉', name:'魂器 · 浑天仪', prob:0.005, color:'#6fe0b0', kind:'soul',
+    { id:'soulArmilla', short:'浑天仪', icon:'◉', name:'魂器 · 浑天仪', prob:0.005117, color:'#6fe0b0', kind:'soul',
       key:'armilla', dupSoulEner:10, desc:'魂器「浑天仪」；重复获得自动兑换为 魂能 ×10' },
-    { id:'petvoid', short:'虚空幼崽', icon:'🐾', name:'宠物 · 虚空幼崽', prob:0.001, color:'#c08cff', kind:'pet',
+    { id:'petvoid', short:'虚空幼崽', icon:'🐾', name:'宠物 · 虚空幼崽', prob:0.001023, color:'#c08cff', kind:'pet',
       key:'voidling', desc:'唯一宠物来源；重复获得自动兑换为 宠物缰绳 ×2' },
-    { id:'token100', short:'凭证100', icon:'⬢', name:'BOSS击杀凭证 ×100', prob:0.05, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:100 },
-    { id:'token10', short:'凭证10', icon:'⬢',  name:'BOSS击杀凭证 ×10',  prob:0.10, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:10 },
-    { id:'scale10', short:'龙鳞10', icon:'▰',  name:'龙鳞片 ×10',        prob:0.10, color:'#ff9a2e', kind:'mat', key:'scale',     amount:10 },
-    { id:'shard20', short:'碎片20', icon:'▰',  name:'虚空碎片 ×20',      prob:0.10, color:'#b45cff', kind:'mat', key:'shard',     amount:20 },
-    { id:'stone10', short:'强化10', icon:'◆',  name:'强化石 ×10',        prob:0.25, color:'#9aa0a6', kind:'mat', key:'stone',     amount:10 },
-    { id:'protect10', short:'保护10', icon:'◇',name:'强化保护券 ×10',    prob:0.13, color:'#4a9eff', kind:'mat', key:'protect',   amount:10 },
-    { id:'skillT10', short:'技强10', icon:'✦', name:'技能强化券 ×10',    prob:0.13, color:'#3fd45a', kind:'mat', key:'skillT',    amount:10 },
-    { id:'breakT10', short:'突破10', icon:'✧', name:'技能突破券 ×10',    prob:0.13, color:'#b45cff', kind:'mat', key:'breakT',    amount:10 }
+    { id:'token100', short:'凭证100', icon:'⬢', name:'BOSS击杀凭证 ×100', prob:0.020000, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:100 },
+    { id:'token10', short:'凭证10', icon:'⬢',  name:'BOSS击杀凭证 ×10',  prob:0.102350, color:'#ff9a3c', kind:'mat', key:'bossToken', amount:10 },
+    { id:'scale1',  short:'龙鳞1',  icon:'▰',  name:'龙鳞片 ×1',         prob:0.102350, color:'#ff9a2e', kind:'mat', key:'scale',     amount:1 },
+    { id:'shard2',  short:'碎片2',  icon:'▰',  name:'虚空碎片 ×2',       prob:0.102350, color:'#b45cff', kind:'mat', key:'shard',     amount:2 },
+    { id:'stone1',  short:'强化1',  icon:'◆',  name:'强化石 ×1',         prob:0.255875, color:'#9aa0a6', kind:'mat', key:'stone',     amount:1 },
+    { id:'protect1', short:'保护1',  icon:'◇',  name:'强化保护券 ×1',     prob:0.133055, color:'#4a9eff', kind:'mat', key:'protect',   amount:1 },
+    { id:'skillT1',  short:'技强1',  icon:'✦',  name:'技能强化券 ×1',     prob:0.133055, color:'#3fd45a', kind:'mat', key:'skillT',    amount:1 },
+    { id:'breakT1',  short:'突破1',  icon:'✧',  name:'技能突破券 ×1',     prob:0.133055, color:'#b45cff', kind:'mat', key:'breakT',    amount:1 }
   ]
 };
 
@@ -12762,6 +12785,39 @@ function relicPieceItem(cl, sl) {
 
 
 /* ---------------- 兑换员 / 铁匠 / 设置 ---------------- */
+/* 抽奖概率说明 */
+function lotteryOddsHtml() {
+  const L = DATA.LOTTERY;
+  const total = L.prizes.reduce((a, z) => a + z.prob, 0) || 1;
+  const rows = L.prizes.slice().sort((a, b) => b.prob - a.prob);
+  const fmtP = v => {
+    const pct = v * 100;
+    if (pct >= 1) return pct.toFixed(2) + '%';
+    if (pct >= 0.1) return pct.toFixed(3) + '%';
+    return pct.toFixed(4) + '%';
+  };
+  let html = `<div class="lo-head">
+    <span>奖品与概率</span>
+    <span class="lo-sub">单抽 ${L.cost1} 凭证　十连 ${L.cost10} 凭证</span>
+  </div>
+  <div class="lo-tip">按权重折算的实际概率；同一奖品重复获得会自动折算成材料。</div>
+  <div class="lo-list">`;
+  rows.forEach(z => {
+    html += `<div class="lo-row">
+      <span class="lo-ico" style="color:${z.color}">${z.icon || '●'}</span>
+      <div class="lo-main">
+        <div class="lo-nm" style="color:${z.color}">${z.name}</div>
+        ${z.desc ? `<div class="lo-desc">${z.desc}</div>` : ''}
+      </div>
+      <span class="lo-p" style="color:${z.color}">${fmtP(z.prob / total)}</span>
+    </div>`;
+  });
+  html += `</div>
+  <div class="lo-foot">合计 100%　共 ${L.prizes.length} 种奖品</div>
+  <button class="lo-close" data-lot-odds-close="1">关闭</button>`;
+  return html;
+}
+
 function exchangeHtml() {
   const p = G.player;
   const L = DATA.LOTTERY;
@@ -12793,6 +12849,7 @@ function exchangeHtml() {
   return `<div class="lot-box">
     <div class="lot-head">
       <span>🎰 抽奖转盘</span>
+      <button class="lot-odds-btn" data-lot-odds="1">概率说明</button>
       <span class="lot-tok">BOSS击杀凭证 <b>${fmt(tok)}</b></span>
     </div>
 
@@ -15926,6 +15983,12 @@ function mountSound(key) {
   body.querySelectorAll('[data-soul-sel]').forEach(b => b.onclick = () => {
     G._soulSel = b.dataset.soulSel;
     openModal('soul', '魂器', soulHtml());
+  });
+  body.querySelectorAll('[data-lot-odds]').forEach(b => b.onclick = () => {
+    openModal('lotodds', '抽奖概率说明', lotteryOddsHtml());
+  });
+  body.querySelectorAll('[data-lot-odds-close]').forEach(b => b.onclick = () => {
+    openModal('exchange', '抽奖专员 · 李准', exchangeHtml());
   });
   body.querySelectorAll('[data-ac-claim]').forEach(b => b.onclick = () => {
     const r = activityClaim(G.player);

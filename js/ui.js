@@ -3088,6 +3088,10 @@ function mailHtml() {
         const M = DATA.MATERIALS[it.key] || { name: it.key, color: '#ccc' };
         return `<span class="mi" style="color:${M.color}">${M.name} ×${it.amount}</span>`;
       }
+      if (it.type === 'code') {
+        return `<span class="mi code">兑换码 <code>${String(it.code || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</code>
+          <button class="mi-copy" data-mail-copy="${String(it.code || '').replace(/"/g, '&quot;')}">复制</button></span>`;
+      }
       if (it.type === 'pet') {
         const D = (DATA.BATTLE_PETS || []).find(x => x.key === it.key) || { name: it.key, color: '#c08cff' };
         const own = (G.player && battlePetEnsure(G.player).owned.includes(it.key));
@@ -5463,6 +5467,23 @@ function bindModal() {
     toast(`已删除 ${n} 封已读邮件`);
     saveGame(); mailRefreshDot();
     openModal('mail', '邮箱', mailHtml());
+  });
+  body.querySelectorAll('[data-mail-copy]').forEach(el => el.onclick = () => {
+    const txt = el.dataset.mailCopy || '';
+    const done = () => toast('已复制：' + txt);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done).catch(() => {
+        const ta = document.createElement('textarea');
+        ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请长按选择'); }
+        document.body.removeChild(ta);
+      });
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请长按选择'); }
+      document.body.removeChild(ta);
+    }
   });
   body.querySelectorAll('[data-mail-claim]').forEach(b => b.onclick = () => {
     const id = +b.dataset.mailClaim;

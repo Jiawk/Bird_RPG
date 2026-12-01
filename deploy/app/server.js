@@ -117,6 +117,9 @@ CREATE TABLE IF NOT EXISTS saves (
   updated_at INTEGER NOT NULL
 );
 `);
+/* 老库补列（SQLite 无 IF NOT EXISTS，用 try 兜底） */
+try { db.exec('ALTER TABLE user_mails ADD COLUMN from_admin INTEGER DEFAULT 0'); } catch (e) {}
+
 
 /* ---------- 应用 ---------- */
 const app = express();
@@ -526,7 +529,26 @@ app.post('/api/mails/ack', authRequired, (req, res) => {
   if (!Array.isArray(ids) || !ids.length) return res.json({ ok: true });
   const st = db.prepare('UPDATE user_mails SET acked_at = ? WHERE id = ? AND user_id = ?');
   const now = Date.now();
-  ids.slice(0, 60).forEach(id => { try { st.run(now, Number(id), req.user.uid); } catch (e) {} });
+  const claimedTitles = [];
+  ids.slice(0, 60).forEach(id => {
+    try {
+      const row = db.prepare('SELECT title, from_admin FROM user_mails WHERE id = ? AND user_id = ?').get(Number(id), req.user.uid);
+      if (row && row.from_admin) claimedTitles.push(row.title);
+      st.run(now, Number(id), req.user.uid);
+    } catch (e) {}
+  });
+  // 回信给管理员
+  if (claimedTitles.length) {
+    try {
+      const admin = db.prepare('SELECT id FROM users WHERE username = ?').get(ADMIN_NAME);
+      if (admin) {
+        db.prepare('INSERT INTO user_mails (user_id, title, body, items, created_at) VALUES (?,?,?,?,?)')
+          .run(admin.id, '领取回执',
+               `玩家【${req.user.name}】已领取：${claimedTitles.join('、')}`,
+               JSON.stringify([]), now);
+      }
+    } catch (e) {}
+  }
   res.json({ ok: true });
 });
 
@@ -584,6 +606,47 @@ app.get('/api/admin/user', authRequired, adminRequired, (req, res) => {
     saveUpdatedAt: sv ? sv.updated_at : null, save, saveErr,
     logins, logouts, since
   });
+});
+
+/* ---------- 管理员：玩家列表 ---------- */
+app.get('/api/admin/players', authRequired, adminRequired, (req, res) => {
+  const q = String(req.query.q || '').trim();
+  const like = '%' + q + '%';
+  const rows = db.prepare(`
+    SELECT u.id, u.username name, u.last_login, u.created_at,
+           l.level lv, l.power, l.cls
+    FROM users u LEFT JOIN leaderboard l ON l.user_id = u.id
+    ${q ? 'WHERE u.username LIKE ?' : ''}
+    ORDER BY COALESCE(u.last_login, 0) DESC LIMIT 300
+  `).all(...(q ? [like] : []));
+  res.json({ ok: true, players: rows });
+});
+
+/* ---------- 管理员：发送物资（邮箱） ---------- */
+app.post('/api/admin/send', authRequired, adminRequired, (req, res) => {
+  const body = req.body || {};
+  const names = Array.isArray(body.users) ? body.users.map(x => String(x)).filter(Boolean) : [];
+  const items = Array.isArray(body.items) ? body.items.filter(x => x && x.type && (x.amount || x.key)) : [];
+  const code = String(body.code || '').trim().slice(0, 64);
+  const message = String(body.message || '').trim().slice(0, 500);
+  const title = String(body.title || '').trim().slice(0, 40) || '管理员补给';
+  if (!names.length) return res.json({ ok: false, msg: '请先勾选玩家' });
+  if (!items.length && !code) return res.json({ ok: false, msg: '请至少选择一种物资或填写兑换码' });
+
+  const payload = items.map(it => ({ type: it.type, key: it.key, amount: Math.max(1, Math.min(1e9, Number(it.amount) || 1)) }));
+  if (code) payload.push({ type: 'code', code });
+
+  const now = Date.now();
+  const ins = db.prepare('INSERT INTO user_mails (user_id, title, body, items, created_at, from_admin) VALUES (?,?,?,?,?,1)');
+  let sent = 0; const miss = [];
+  names.forEach(n => {
+    const u = db.prepare('SELECT id FROM users WHERE username = ?').get(n);
+    if (!u) { miss.push(n); return; }
+    ins.run(u.id, title, message || '管理员发放的物资，请注意查收。', JSON.stringify(payload), now);
+    sent++;
+  });
+  audit(req, 'admin_send', `发给 ${sent} 人：${items.map(i => i.key + '×' + i.amount).join(',')}${code ? ' +兑换码' : ''}`);
+  res.json({ ok: true, sent, missing: miss });
 });
 
 app.get('/api/admin/audit', authRequired, adminRequired, (req, res) => {

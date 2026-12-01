@@ -55,6 +55,19 @@ input[type=text]:focus{border-color:#d4af37}
   border:1px solid #4a3d28;color:#c8bfa8;background:rgba(40,32,18,.7)}
 .chip.on{border-color:#8a6d2f;color:#ffd24a}
 .num{color:#ffd24a;font-variant-numeric:tabular-nums}
+.pl{max-height:260px;overflow:auto;border:1px solid #332b1e;border-radius:4px;background:rgba(16,12,7,.95)}
+.pl-row{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid rgba(58,49,35,.4);font-size:11.5px}
+.pl-row:hover{background:rgba(40,32,18,.6)}
+.pl-row input{accent-color:#d4af37}
+.pl-name{color:#ffd98a;min-width:120px}
+.pl-dim{color:#6b6558;font-size:10.5px}
+.items{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:6px}
+.it-row{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #332b1e;border-radius:4px;
+  background:rgba(16,12,7,.9);font-size:11.5px}
+.it-row input[type=checkbox]{accent-color:#d4af37}
+.it-row input[type=number]{width:68px;padding:3px 6px;font-size:11.5px;border-radius:3px;
+  background:#0d0a06;color:#f0e8d6;border:1px solid #4a3d28;text-align:right}
+.it-row .n{flex:1;color:#c8bfa8}
 </style>
 </head>
 <body>
@@ -88,6 +101,30 @@ input[type=text]:focus{border-color:#d4af37}
   <div class="panel">
     <div class="ph"><span>🟢 在线玩家</span><span class="dim" id="onCount"></span></div>
     <div class="pb"><div id="onlineBox"><div class="empty">加载中…</div></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>🎁 发送物资（走邮箱）</span><span class="dim" id="sendState"></span></div>
+    <div class="pb" style="max-height:none">
+      <div class="row" style="margin-top:0">
+        <input type="text" id="sendSearch" placeholder="搜索玩家名称">
+        <button id="sendSearchBtn">搜索</button>
+        <button id="sendPickAll">全选</button>
+        <button id="sendPickNone">清空</button>
+        <span class="dim" id="sendPicked" style="margin-left:auto;font-size:11px">已选 0 人</span>
+      </div>
+      <div class="pl" id="sendPlayers" style="margin-top:8px"><div class="empty">加载中…</div></div>
+
+      <div style="font-size:11px;color:#8f8570;margin:12px 0 6px">物资（勾选后可填数量，默认 1）</div>
+      <div class="items" id="sendItems"></div>
+
+      <div style="font-size:11px;color:#8f8570;margin:12px 0 6px">兑换码（可选，玩家收到后有「复制」按钮）</div>
+      <div class="row" style="margin-top:0"><input type="text" id="sendCode" placeholder="例如 SOL-SPR-RBEC" style="flex:1"></div>
+
+      <div style="font-size:11px;color:#8f8570;margin:12px 0 6px">留言（可选）</div>
+      <textarea id="sendMsg" placeholder="写在邮件正文里的话"></textarea>
+      <div class="row"><button class="primary" id="sendGo">发送邮件</button></div>
+    </div>
   </div>
 
   <div class="panel">
@@ -302,6 +339,99 @@ $('uqGo').onclick = async () => {
   } catch (e) { $('uqBox').innerHTML = '<div class="empty">查询失败</div>'; }
 };
 $('uqName').addEventListener('keydown', e => { if (e.key === 'Enter') $('uqGo').click(); });
+
+
+/* ---------- 发送物资 ---------- */
+const SEND_ITEMS = [
+  { type:'gold',   key:'gold',         name:'金币',          def:1000000 },
+  { type:'mat',    key:'sourceCrystal',name:'源晶',          def:1 },
+  { type:'mat',    key:'talentStone',  name:'天赋突破石',    def:1 },
+  { type:'mat',    key:'petRein',      name:'宠物缰绳',      def:1 },
+  { type:'mat',    key:'soulEner',     name:'魂能',          def:1 },
+  { type:'mat',    key:'soulShard',    name:'魂器碎片',      def:1 },
+  { type:'mat',    key:'bossToken',    name:'BOSS击杀凭证',  def:1000 },
+  { type:'mat',    key:'scale',        name:'龙鳞片',        def:1 },
+  { type:'mat',    key:'shard',        name:'虚空碎片',      def:1 },
+  { type:'mat',    key:'stone',        name:'强化石',        def:1 },
+  { type:'mat',    key:'protect',      name:'强化保护券',    def:1 },
+  { type:'mat',    key:'skillT',       name:'技能强化券',    def:1 },
+  { type:'mat',    key:'breakT',       name:'技能突破券',    def:1 }
+];
+let sendPickedSet = new Set();
+let sendPlayersAll = [];
+
+function renderSendItems() {
+  $('sendItems').innerHTML = SEND_ITEMS.map((it, i) => `
+    <label class="it-row">
+      <input type="checkbox" data-send-item="${i}">
+      <span class="n">${esc(it.name)}</span>
+      <input type="number" min="1" value="${it.def}" data-send-amount="${i}">
+    </label>`).join('');
+}
+function renderSendPlayers(list) {
+  sendPlayersAll = list;
+  $('sendPlayers').innerHTML = list.length ? list.map(p => `
+    <label class="pl-row">
+      <input type="checkbox" data-send-user="${esc(p.name)}" ${sendPickedSet.has(p.name) ? 'checked' : ''}>
+      <span class="pl-name">${esc(p.name)}</span>
+      <span class="pl-dim">Lv.${p.lv || '—'}</span>
+      <span class="pl-dim" style="margin-left:auto">最后登录 ${p.last_login ? ts(p.last_login) : '从未'}</span>
+    </label>`).join('') : '<div class="empty">没有匹配的玩家</div>';
+  $('sendPlayers').querySelectorAll('[data-send-user]').forEach(cb => cb.onchange = () => {
+    if (cb.checked) sendPickedSet.add(cb.dataset.sendUser); else sendPickedSet.delete(cb.dataset.sendUser);
+    updateSendPicked();
+  });
+  updateSendPicked();
+}
+function updateSendPicked() {
+  const el = $('sendPicked');
+  if (el) el.textContent = `已选 ${sendPickedSet.size} 人`;
+}
+
+async function loadSendPlayers() {
+  const q = ($('sendSearch').value || '').trim();
+  const d = await api('/api/admin/players?q=' + encodeURIComponent(q));
+  if (!d.ok) return;
+  renderSendPlayers(d.players || []);
+}
+
+$('sendSearchBtn').onclick = () => loadSendPlayers();
+$('sendSearch').addEventListener('keydown', e => { if (e.key === 'Enter') loadSendPlayers(); });
+$('sendPickAll').onclick = () => {
+  sendPlayersAll.forEach(p => sendPickedSet.add(p.name));
+  renderSendPlayers(sendPlayersAll);
+};
+$('sendPickNone').onclick = () => { sendPickedSet.clear(); renderSendPlayers(sendPlayersAll); };
+
+$('sendGo').onclick = async () => {
+  if (!sendPickedSet.size) { alert('请先勾选玩家'); return; }
+  const items = [];
+  document.querySelectorAll('[data-send-item]').forEach(cb => {
+    if (!cb.checked) return;
+    const i = +cb.dataset.sendItem;
+    const amtEl = document.querySelector(`[data-send-amount="${i}"]`);
+    const it = SEND_ITEMS[i];
+    items.push({ type: it.type, key: it.key, amount: Math.max(1, Number(amtEl && amtEl.value) || 1) });
+  });
+  const code = ($('sendCode').value || '').trim();
+  if (!items.length && !code) { alert('请至少选择一种物资或填写兑换码'); return; }
+  const message = ($('sendMsg').value || '').trim();
+  const users = Array.from(sendPickedSet);
+  if (!confirm(`确认向 ${users.length} 位玩家发送？\n${items.map(i => (SEND_ITEMS.find(x => x.key === i.key) || {}).name + '×' + i.amount).join('、')}${code ? '\n兑换码：' + code : ''}`)) return;
+  $('sendState').textContent = '发送中…';
+  const d = await api('/api/admin/send', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ users, items, code, message })
+  });
+  $('sendState').textContent = '';
+  if (!d.ok) { alert(d.msg || '发送失败'); return; }
+  alert(`已发送给 ${d.sent} 位玩家${d.missing && d.missing.length ? '\n未找到：' + d.missing.join('、') : ''}`);
+  sendPickedSet.clear();
+  loadSendPlayers(); loadAudit();
+};
+
+renderSendItems();
+loadSendPlayers();
 
 let editing = false;
 $('annText').addEventListener('focus', () => editing = true);

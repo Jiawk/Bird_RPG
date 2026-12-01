@@ -7080,7 +7080,17 @@ function soulEnsure(p) {
   if (!p.souls || typeof p.souls !== 'object') p.souls = {};
   return p.souls;
 }
-function soulLevel(p, key) { return Math.max(0, Math.min(DATA.SOUL_TIERS, soulEnsure(p)[key] || 0)); }
+function soulLevelSet(p, key, lv) {
+  const st = soulEnsure(p);
+  st[key] = Math.max(0, Math.min(DATA.SOUL_TIERS, lv | 0));
+  return st[key];
+}
+function soulLevel(p, key) {
+  const lv = Math.max(0, Math.min(DATA.SOUL_TIERS, soulEnsure(p)[key] || 0));
+  // 兼容旧存档：已经拥有但没有等级 → 视为已激活 Lv.1
+  if (lv < 1 && typeof soulOwned === 'function' && soulOwned(p, key)) return 1;
+  return lv;
+}
 
 function soulBonus(p) {
   const out = { atkPct:0, hpPct:0, armorPct:0, asPct:0, crit:0, critDmg:0, lifesteal:0, total:0 };
@@ -7114,6 +7124,8 @@ function soulGrant(p, key) {
   if (!sd) return { ok:false, msg:'没有这件魂器' };
   if (soulOwned(p, key)) return { ok:false, msg:'已经拥有' };
   soulOwnedEnsure(p).push(key);
+  soulLevelSet(p, key, 1);          // 获得即激活，立刻拥有基础属性
+  recalcStats(p);
   return { ok:true, soul: sd };
 }
 /* 死灵刀：10 个碎片合成 */
@@ -7125,6 +7137,8 @@ function soulCraft(p) {
   if (have < need) return { ok:false, msg:`碎片不足（${have}/${need}）` };
   p.materials.soulShard = have - need;
   soulOwnedEnsure(p).push(key);
+  soulLevelSet(p, key, 1);
+  recalcStats(p);
   return { ok:true, key };
 }
 /* 兑换码 */
@@ -7139,6 +7153,8 @@ function redeemSoulCode(p, raw) {
   if (used.includes(code)) return { ok:false, msg:'这个兑换码已经用过了' };
   used.push(code);
   soulOwnedEnsure(p).push(key);
+  soulLevelSet(p, key, 1);
+  recalcStats(p);
   return { ok:true, key, soul: sd };
 }
 

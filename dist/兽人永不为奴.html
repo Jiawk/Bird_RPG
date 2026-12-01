@@ -3077,6 +3077,7 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .rw-line{display:flex;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:11px;color:#8f8570}
 .dd-reward{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;font-size:11px}
 .dd-reward .rw-chip{font-size:10.5px}
+.wb-skill{font-size:10.5px;color:#c8a2ff;margin-top:3px}
 
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
@@ -4794,6 +4795,16 @@ DATA.WORLD_BOSSES = [
 DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:50000000, atk:2500, armor:8000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
 DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:100000000, atk:3500, armor:20000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
 DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:500000000, atk:4500, armor:50000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
+
+/* 每只世界BOSS 的技能参数（左突右撞 / 漫天火雨） */
+DATA.WB_SKILLS = [
+  { charge:{ first:20, cd:30, stun:1.5, dmgPct:0.20, range:1.0 },
+    rain:  { first:10, cd:25, count:10, radius:62 } },
+  { charge:{ first:10, cd:15, stun:2.0, dmgPct:0.20, range:1.7 },
+    rain:  { first:3,  cd:7,  count:10, radius:62 } },
+  { charge:{ first:20, cd:30, stun:1.5, dmgPct:0.20, range:1.0 },
+    rain:  { first:10, cd:25, count:10, radius:62 } }
+];
 
 /* 击杀奖励（每只每天只能领一次，成功当天不再可进） */
 DATA.WB_REWARD = [
@@ -7843,6 +7854,7 @@ function enterRoom(roomId) {
       b2.name = bd.name;
       b2.isWorldBoss = true;
       b2.wbIdx = room.wbIdx;
+      b2.wbSkills = (DATA.WB_SKILLS && DATA.WB_SKILLS[room.wbIdx]) || null;
       w.monsters.push(b2);
       G.wb = { active: true, t: DATA.WB_TIME, idx: room.wbIdx, roomId };
       w.tick = 0;
@@ -8462,9 +8474,15 @@ function playerDie() {
 /* ================= 世界BOSS 技能 ================= */
 /* 左突右撞：进入 20 秒后发动，冷却 30 秒；击飞 + 眩晕 1.5 秒 + 削 20% 最大生命（闪避有效）
    漫天火雨：进入 10 秒后发动，冷却 25 秒；以玩家为中心落火球，固定伤害 + 燃烧 0.5%/秒 持续 10 秒（闪避有效） */
-function wbInitSkills() {
+function wbInitSkills(cfg) {
   G.wb = G.wb || {};
-  G.wb.sk = { charge: 20, rain: 10, phase: null, phaseT: 0, rainLeft: 0, rainTick: 0, cx: 0, cy: 0 };
+  const c = cfg || { charge:{ first:20, cd:30 }, rain:{ first:10, cd:25 } };
+  G.wb.sk = {
+    cfg: c,
+    charge: (c.charge && c.charge.first) || 20,
+    rain: (c.rain && c.rain.first) || 10,
+    phase: null, phaseT: 0, rainLeft: 0, rainTick: 0, cx: 0, cy: 0
+  };
 }
 function wbPlayerDodge(p) {
   const dodge = Math.min(0.6, p.stats.dodge || 0);
@@ -8473,10 +8491,11 @@ function wbPlayerDodge(p) {
 function updateWbSkills(dt) {
   const p = G.player, w = G.world;
   if (!p || !w || !G.wb) return;
-  if (!G.wb.sk) wbInitSkills();
-  const sk = G.wb.sk;
   const boss = w.monsters.find(m => m.alive && m.isWorldBoss);
   if (!boss) return;
+  if (!G.wb.sk || G.wb.sk.cfg !== boss.wbSkills) wbInitSkills(boss.wbSkills);
+  const sk = G.wb.sk;
+  const CFG = sk.cfg || {};
 
   if (sk.phase === 'telegraph') {
     sk.phaseT -= dt;
@@ -8488,14 +8507,15 @@ function updateWbSkills(dt) {
     const spd = 900;
     boss.x += Math.cos(boss.chargeAng) * spd * dt;
     boss.y += Math.sin(boss.chargeAng) * spd * dt;
-    if (Math.hypot(p.x - boss.x, p.y - boss.y) < boss.r + p.r + 16) {
-      wbChargeHit(p, boss);
+    const hitR = (boss.r + p.r + 16) * ((CFG.charge && CFG.charge.range) || 1);
+    if (Math.hypot(p.x - boss.x, p.y - boss.y) < hitR) {
+      wbChargeHit(p, boss, CFG.charge);
       sk.phase = null; boss.charging = false;
     } else if (sk.phaseT <= 0) { sk.phase = null; boss.charging = false; }
   } else {
     sk.charge -= dt;
     if (sk.charge <= 0) {
-      sk.charge = 30;
+      sk.charge = (CFG.charge && CFG.charge.cd) || 30;
       sk.phase = 'telegraph';
       sk.phaseT = 0.75;
       if (typeof toast === 'function') toast('⚠ 世界BOSS 正在蓄力：左突右撞！');
@@ -8518,9 +8538,9 @@ function updateWbSkills(dt) {
   } else {
     sk.rain -= dt;
     if (sk.rain <= 0) {
-      sk.rain = 25;
+      sk.rain = (CFG.rain && CFG.rain.cd) || 25;
       sk.cx = p.x; sk.cy = p.y;
-      sk.rainLeft = 10; sk.rainTick = 0;
+      sk.rainLeft = (CFG.rain && CFG.rain.count) || 10; sk.rainTick = 0;
       if (typeof toast === 'function') toast('🔥 世界BOSS 施放：漫天火雨！');
     }
   }
@@ -8538,14 +8558,14 @@ function updateWbSkills(dt) {
   }
 }
 
-function wbChargeHit(p, boss) {
+function wbChargeHit(p, boss, cfg) {
   if (wbPlayerDodge(p)) {
     if (typeof floatText === 'function') floatText(p.x, p.y - 34, '闪避!', '#8fd4ff', 20);
     return;
   }
-  const dmg = Math.round(p.stats.hpMax * 0.20);
+  const dmg = Math.round(p.stats.hpMax * ((cfg && cfg.dmgPct) || 0.20));
   p.hp -= dmg;
-  p.stun = 1.5;
+  p.stun = (cfg && cfg.stun) || 1.5;
   const ang = Math.atan2(p.y - boss.y, p.x - boss.x);
   p.knock = { vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, t: 0.35 };
   if (typeof floatText === 'function') {
@@ -15680,6 +15700,9 @@ function worldBossHtml() {
         <div class="wb-desc">${b.desc}</div>
         <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>
           （减伤 ${((b.armor / (b.armor + 20000)) * 100).toFixed(0)}%）　攻击 <b>${fmt(b.atk)}</b></div>
+        ${(function(){ const sk = (DATA.WB_SKILLS||[])[i]; if (!sk) return '';
+          return `<div class="wb-skill">技能：左突右撞 ${sk.charge.first}s 首发 / ${sk.charge.cd}s CD · 眩晕 ${sk.charge.stun}s（范围 ×${sk.charge.range}）　
+            漫天火雨 ${sk.rain.first}s 首发 / ${sk.rain.cd}s CD</div>`; })()}
         ${b.cap ? `<div class="wb-cap">单次伤害上限 <b>${(b.cap * 100).toFixed(0)}%</b>（${fmt(Math.round(b.hp * b.cap))}）· 斩杀无效</div>` : ''}
         ${b.dps ? `<div class="wb-dps">每秒承伤上限 <b>${(b.dps * 100).toFixed(1)}%</b>（${fmt(Math.round(b.hp * b.dps))}/秒 → 最快 ${(1 / b.dps).toFixed(0)} 秒）</div>` : ''}
         <div class="wb-rw">通关奖励：${rwTxt}</div>

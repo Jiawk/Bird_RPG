@@ -84,6 +84,7 @@ function enterRoom(roomId) {
       b2.name = bd.name;
       b2.isWorldBoss = true;
       b2.wbIdx = room.wbIdx;
+      b2.wbSkills = (DATA.WB_SKILLS && DATA.WB_SKILLS[room.wbIdx]) || null;
       w.monsters.push(b2);
       G.wb = { active: true, t: DATA.WB_TIME, idx: room.wbIdx, roomId };
       w.tick = 0;

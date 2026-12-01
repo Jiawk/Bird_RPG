@@ -4489,6 +4489,9 @@ function worldBossHtml() {
         <div class="wb-desc">${b.desc}</div>
         <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>
           （减伤 ${((b.armor / (b.armor + 20000)) * 100).toFixed(0)}%）　攻击 <b>${fmt(b.atk)}</b></div>
+        ${(function(){ const sk = (DATA.WB_SKILLS||[])[i]; if (!sk) return '';
+          return `<div class="wb-skill">技能：左突右撞 ${sk.charge.first}s 首发 / ${sk.charge.cd}s CD · 眩晕 ${sk.charge.stun}s（范围 ×${sk.charge.range}）　
+            漫天火雨 ${sk.rain.first}s 首发 / ${sk.rain.cd}s CD</div>`; })()}
         ${b.cap ? `<div class="wb-cap">单次伤害上限 <b>${(b.cap * 100).toFixed(0)}%</b>（${fmt(Math.round(b.hp * b.cap))}）· 斩杀无效</div>` : ''}
         ${b.dps ? `<div class="wb-dps">每秒承伤上限 <b>${(b.dps * 100).toFixed(1)}%</b>（${fmt(Math.round(b.hp * b.dps))}/秒 → 最快 ${(1 / b.dps).toFixed(0)} 秒）</div>` : ''}
         <div class="wb-rw">通关奖励：${rwTxt}</div>

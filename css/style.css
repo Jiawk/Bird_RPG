@@ -3070,3 +3070,4 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .rw-line{display:flex;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:11px;color:#8f8570}
 .dd-reward{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;font-size:11px}
 .dd-reward .rw-chip{font-size:10.5px}
+.wb-skill{font-size:10.5px;color:#c8a2ff;margin-top:3px}

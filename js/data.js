@@ -1416,6 +1416,16 @@ DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:50000000, at
 DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:100000000, atk:3500, armor:20000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
 DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:500000000, atk:4500, armor:50000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
 
+/* 每只世界BOSS 的技能参数（左突右撞 / 漫天火雨） */
+DATA.WB_SKILLS = [
+  { charge:{ first:20, cd:30, stun:1.5, dmgPct:0.20, range:1.0 },
+    rain:  { first:10, cd:25, count:10, radius:62 } },
+  { charge:{ first:10, cd:15, stun:2.0, dmgPct:0.20, range:1.7 },
+    rain:  { first:3,  cd:7,  count:10, radius:62 } },
+  { charge:{ first:20, cd:30, stun:1.5, dmgPct:0.20, range:1.0 },
+    rain:  { first:10, cd:25, count:10, radius:62 } }
+];
+
 /* 击杀奖励（每只每天只能领一次，成功当天不再可进） */
 DATA.WB_REWARD = [
   { sourceCrystal:1, gold:100000 },

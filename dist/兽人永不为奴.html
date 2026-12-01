@@ -2978,6 +2978,8 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .wb-rw b{color:#5fdc4a}
 .wb-cap{font-size:10.5px;color:#ff9a8a;margin-top:3px}
 .wb-cap b{color:#ff5a5a}
+.wb-dps{font-size:10.5px;color:#8fd4ff;margin-top:3px}
+.wb-dps b{color:#4ad4ff}
 
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
@@ -4654,15 +4656,18 @@ DATA.SOUL_CODE_MAP = (function () {
 
 /* ================= 世界 BOSS（每天 1 次，限时 60 秒） ================= */
 DATA.WB_REQLV = 45;
+/* 百分比类伤害（圣物削血 / 毒 / 切割）在世界BOSS身上按这个「参考血量」计算，
+   否则 5% × 30000M = 15 亿，任何角色一击就能顶满伤害上限 */
+DATA.WB_PCT_REF = 3000000000;
 DATA.WB_TIME = 60;
 /* 血量按「40s 打掉第三只」反推：DPS ≈ 攻击 40207 × 暴击期望 2.78 × 攻速 32.8 ≈ 367 万/秒
    boss3 护甲 10000 → 减伤 33.3% → 有效 DPS 244 万 → 98M 血量 ≈ 40 秒 */
 DATA.WORLD_BOSSES = [
-  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:8000, cap:0,
+  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:8000, cap:0, dps:0.06,
     color:'#ff7a3c', desc:'烈焰缠身，血量最薄的一只' },
-  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:20000, cap:0.03,
+  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:20000, cap:0.03, dps:0.04,
     color:'#b45cff', desc:'深渊之力，攻防全面强化' },
-  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:30000000000, atk:4500, armor:50000, cap:0.01,
+  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:30000000000, atk:4500, armor:50000, cap:0.01, dps:0.025,
     color:'#ff3b8a', desc:'虚空尽头，最厚血最硬甲' }
 ];
 /* 世界 BOSS 本体现在走独立数值，不吃难度倍率 */
@@ -7711,11 +7716,14 @@ function enterRoom(roomId) {
       b2.atk = bd.atk;
       b2.armor = bd.armor;
       b2.wbCap = bd.cap || 0;
+      b2.pctHp = Math.min(bd.hp, DATA.WB_PCT_REF || bd.hp);   // 百分比伤害的参考血量
+      b2.wbDps = bd.dps || 0;                                 // 每秒最多掉多少比例的血
       b2.name = bd.name;
       b2.isWorldBoss = true;
       b2.wbIdx = room.wbIdx;
       w.monsters.push(b2);
       G.wb = { active: true, t: DATA.WB_TIME, idx: room.wbIdx, roomId };
+      w.tick = 0;
       p.x = W / 2; p.y = H * 0.78;
     } else if (room.daily) {
       room.dailyLv = Math.max(1, p.level);          // 怪物等级跟随玩家
@@ -7934,7 +7942,7 @@ function updateMonsters(dt) {
     // 天赋：灵魂之毒（按怪物总血量百分比，每秒结算）
     if (m.talentPoison) {
       m.talentPoison.t -= dt;
-      damageMonster(m, m.hpMax * m.talentPoison.pct * dt, 'poison', true);
+      damageMonster(m, (m.pctHp || m.hpMax) * m.talentPoison.pct * dt, 'poison', true);
       if (m.talentPoison.t <= 0) m.talentPoison = null;
     }
     if (!m.alive) continue;
@@ -8162,12 +8170,23 @@ function damageMonster(m, amount, type, isDot) {
 
   // 圣物武器：命中额外削掉目标 5% 最大生命
   if (!isDot && p.stats.relicPct > 0 && m.hpMax > 0) {
-    dmg += Math.max(1, Math.round(m.hpMax * p.stats.relicPct));
+    // 世界BOSS 用参考血量，避免 5% 削血被超高血条放大
+    const _pctHp = m.pctHp || m.hpMax;
+    dmg += Math.max(1, Math.round(_pctHp * p.stats.relicPct));
   }
   // 怪物护甲减伤（世界BOSS 才有 armor 字段）
   if (!isDot && m.armor) {
     const dr = m.armor / (m.armor + 20000);
     dmg *= (1 - dr);
+  }
+  // 世界BOSS：每秒承伤上限（与攻速解耦，防止高攻速秒杀）
+  if (m.wbDps > 0) {   // 含持续伤害，一起计入每秒预算
+    const _now = (G.time || 0);
+    if (!m._dpsWin || _now - m._dpsWin.t >= 1) m._dpsWin = { t: _now, sum: 0 };
+    const _room = Math.max(0, m.hpMax * m.wbDps - m._dpsWin.sum);
+    if (dmg > _room) dmg = _room;
+    if (dmg <= 0) { m.hitFlash = 0.06; return 0; }
+    m._dpsWin.sum += dmg;
   }
   // 世界BOSS：单次伤害上限（按最大生命百分比）
   if (!isDot && m.wbCap > 0) {
@@ -15030,6 +15049,7 @@ function worldBossHtml() {
         <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>
           （减伤 ${((b.armor / (b.armor + 20000)) * 100).toFixed(0)}%）　攻击 <b>${fmt(b.atk)}</b></div>
         ${b.cap ? `<div class="wb-cap">单次伤害上限 <b>${(b.cap * 100).toFixed(0)}%</b>（${fmt(Math.round(b.hp * b.cap))}）· 斩杀无效</div>` : ''}
+        ${b.dps ? `<div class="wb-dps">每秒承伤上限 <b>${(b.dps * 100).toFixed(1)}%</b>（${fmt(Math.round(b.hp * b.dps))}/秒 → 最快 ${(1 / b.dps).toFixed(0)} 秒）</div>` : ''}
         <div class="wb-rw">通关奖励：<b>${rwTxt}</b></div>
       </div>
       ${canGo

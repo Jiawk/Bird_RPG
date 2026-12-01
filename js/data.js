@@ -1393,15 +1393,18 @@ DATA.SOUL_CODE_MAP = (function () {
 
 /* ================= 世界 BOSS（每天 1 次，限时 60 秒） ================= */
 DATA.WB_REQLV = 45;
+/* 百分比类伤害（圣物削血 / 毒 / 切割）在世界BOSS身上按这个「参考血量」计算，
+   否则 5% × 30000M = 15 亿，任何角色一击就能顶满伤害上限 */
+DATA.WB_PCT_REF = 3000000000;
 DATA.WB_TIME = 60;
 /* 血量按「40s 打掉第三只」反推：DPS ≈ 攻击 40207 × 暴击期望 2.78 × 攻速 32.8 ≈ 367 万/秒
    boss3 护甲 10000 → 减伤 33.3% → 有效 DPS 244 万 → 98M 血量 ≈ 40 秒 */
 DATA.WORLD_BOSSES = [
-  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:8000, cap:0,
+  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:8000, cap:0, dps:0.06,
     color:'#ff7a3c', desc:'烈焰缠身，血量最薄的一只' },
-  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:20000, cap:0.03,
+  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:20000, cap:0.03, dps:0.04,
     color:'#b45cff', desc:'深渊之力，攻防全面强化' },
-  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:30000000000, atk:4500, armor:50000, cap:0.01,
+  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:30000000000, atk:4500, armor:50000, cap:0.01, dps:0.025,
     color:'#ff3b8a', desc:'虚空尽头，最厚血最硬甲' }
 ];
 /* 世界 BOSS 本体现在走独立数值，不吃难度倍率 */

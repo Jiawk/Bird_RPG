@@ -79,11 +79,14 @@ function enterRoom(roomId) {
       b2.atk = bd.atk;
       b2.armor = bd.armor;
       b2.wbCap = bd.cap || 0;
+      b2.pctHp = Math.min(bd.hp, DATA.WB_PCT_REF || bd.hp);   // 百分比伤害的参考血量
+      b2.wbDps = bd.dps || 0;                                 // 每秒最多掉多少比例的血
       b2.name = bd.name;
       b2.isWorldBoss = true;
       b2.wbIdx = room.wbIdx;
       w.monsters.push(b2);
       G.wb = { active: true, t: DATA.WB_TIME, idx: room.wbIdx, roomId };
+      w.tick = 0;
       p.x = W / 2; p.y = H * 0.78;
     } else if (room.daily) {
       room.dailyLv = Math.max(1, p.level);          // 怪物等级跟随玩家
@@ -302,7 +305,7 @@ function updateMonsters(dt) {
     // 天赋：灵魂之毒（按怪物总血量百分比，每秒结算）
     if (m.talentPoison) {
       m.talentPoison.t -= dt;
-      damageMonster(m, m.hpMax * m.talentPoison.pct * dt, 'poison', true);
+      damageMonster(m, (m.pctHp || m.hpMax) * m.talentPoison.pct * dt, 'poison', true);
       if (m.talentPoison.t <= 0) m.talentPoison = null;
     }
     if (!m.alive) continue;

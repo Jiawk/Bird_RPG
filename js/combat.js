@@ -83,12 +83,23 @@ function damageMonster(m, amount, type, isDot) {
 
   // 圣物武器：命中额外削掉目标 5% 最大生命
   if (!isDot && p.stats.relicPct > 0 && m.hpMax > 0) {
-    dmg += Math.max(1, Math.round(m.hpMax * p.stats.relicPct));
+    // 世界BOSS 用参考血量，避免 5% 削血被超高血条放大
+    const _pctHp = m.pctHp || m.hpMax;
+    dmg += Math.max(1, Math.round(_pctHp * p.stats.relicPct));
   }
   // 怪物护甲减伤（世界BOSS 才有 armor 字段）
   if (!isDot && m.armor) {
     const dr = m.armor / (m.armor + 20000);
     dmg *= (1 - dr);
+  }
+  // 世界BOSS：每秒承伤上限（与攻速解耦，防止高攻速秒杀）
+  if (m.wbDps > 0) {   // 含持续伤害，一起计入每秒预算
+    const _now = (G.time || 0);
+    if (!m._dpsWin || _now - m._dpsWin.t >= 1) m._dpsWin = { t: _now, sum: 0 };
+    const _room = Math.max(0, m.hpMax * m.wbDps - m._dpsWin.sum);
+    if (dmg > _room) dmg = _room;
+    if (dmg <= 0) { m.hitFlash = 0.06; return 0; }
+    m._dpsWin.sum += dmg;
   }
   // 世界BOSS：单次伤害上限（按最大生命百分比）
   if (!isDot && m.wbCap > 0) {

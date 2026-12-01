@@ -2974,6 +2974,8 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .wb-timer i{font-style:normal;font-size:11px;color:#ffb0c0}
 .wb-timer.warn b{color:#ff5a5a;animation:wbPulse .8s infinite}
 @keyframes wbPulse{0%,100%{opacity:1}50%{opacity:.45}}
+.wb-rw{font-size:10.5px;color:#8f8570;margin-top:3px}
+.wb-rw b{color:#5fdc4a}
 
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
@@ -4650,18 +4652,24 @@ DATA.WB_TIME = 60;
 /* 血量按「40s 打掉第三只」反推：DPS ≈ 攻击 40207 × 暴击期望 2.78 × 攻速 32.8 ≈ 367 万/秒
    boss3 护甲 10000 → 减伤 33.3% → 有效 DPS 244 万 → 98M 血量 ≈ 40 秒 */
 DATA.WORLD_BOSSES = [
-  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:46000000, atk:2500, armor:4000,
+  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:4000,
     color:'#ff7a3c', desc:'烈焰缠身，血量最薄的一只' },
-  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:73000000, atk:3500, armor:7000,
+  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:7000,
     color:'#b45cff', desc:'深渊之力，攻防全面强化' },
-  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:98000000, atk:4500, armor:10000,
+  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:3000000000, atk:4500, armor:10000,
     color:'#ff3b8a', desc:'虚空尽头，最厚血最硬甲' }
 ];
 /* 世界 BOSS 本体现在走独立数值，不吃难度倍率 */
-DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:46000000, atk:2500, armor:4000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
-DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:73000000, atk:3500, armor:7000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
-DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:98000000, atk:4500, armor:10000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
+DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:200000000, atk:2500, armor:4000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
+DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:800000000, atk:3500, armor:7000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
+DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:3000000000, atk:4500, armor:10000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
 
+/* 击杀奖励（每只每天只能领一次，成功当天不再可进） */
+DATA.WB_REWARD = [
+  { sourceCrystal:1, gold:500000000 },
+  { talentStone:2 },
+  { petRein:1, soulEner:1 }
+];
 /* 三张世界 BOSS 场景（只能从挑战入口进） */
 DATA.WB_ROOMS = DATA.WORLD_BOSSES.map((b, i) => ({
   id: 201 + i, name: b.name, lv: 45, reqLv: 45,
@@ -6984,13 +6992,15 @@ function activityClaim(p) {
 
 
 /* ================= 世界 BOSS ================= */
+/* 规则：每天每只只能成功一次；失败可无限重试；打完第一只才能打第二只 */
 function wbEnsure(p) {
   const today = todayStr();
   if (!p.wboss || p.wboss.date !== today) {
-    p.wboss = { date: today, used: false, killed: (p.wboss && p.wboss.killed) || 0 };
+    const killed = (p.wboss && p.wboss.killed) || 0;
+    p.wboss = { date: today, killed, clearedToday: false };
   }
   if (typeof p.wboss.killed !== 'number') p.wboss.killed = 0;
-  if (typeof p.wboss.used !== 'boolean') p.wboss.used = false;
+  if (typeof p.wboss.clearedToday !== 'boolean') p.wboss.clearedToday = false;
   return p.wboss;
 }
 function wbNextIdx(p) {
@@ -7002,28 +7012,42 @@ function wbState(p) {
   const idx = wbNextIdx(p);
   const lvOk = p.level >= DATA.WB_REQLV;
   return {
-    killed: st.killed, used: st.used, lvOk, nextIdx: idx,
+    killed: st.killed, clearedToday: st.clearedToday, lvOk, nextIdx: idx,
     allDone: idx < 0,
-    canEnter: lvOk && !st.used && idx >= 0
+    canEnter: lvOk && !st.clearedToday && idx >= 0
   };
 }
-/* 进入世界 BOSS：返回 { ok, idx, roomId, boss } */
 function wbEnter(p) {
   const st = wbState(p);
   if (!st.lvOk) return { ok:false, msg:`需要 Lv.${DATA.WB_REQLV} 才能挑战世界 BOSS` };
-  if (st.used) return { ok:false, msg:'今天已经挑战过了，明天 0 点刷新' };
   if (st.allDone) return { ok:false, msg:'三只世界 BOSS 已全部击杀' };
+  if (st.clearedToday) return { ok:false, msg:'今天已经击杀过了，明天 0 点再战' };
   const def = DATA.WORLD_BOSSES[st.nextIdx];
   return { ok:true, idx: st.nextIdx, roomId: 201 + st.nextIdx, def };
 }
-/* 结算：win=true 表示击杀 */
+/* 结算：win=true 才算通关（失败不消耗次数，可无限重试） */
 function wbFinish(p, idx, win) {
   const st = wbEnsure(p);
-  st.used = true;
-  if (win && idx >= 0 && idx + 1 > st.killed) st.killed = idx + 1;
-  return st;
+  if (!win) return { ok:false, killed:st.killed };
+  st.clearedToday = true;
+  if (idx >= 0 && idx + 1 > st.killed) st.killed = idx + 1;
+  // 发奖
+  const R = (DATA.WB_REWARD && DATA.WB_REWARD[idx]) || {};
+  const got = [];
+  for (const k in R) {
+    if (k === 'gold') {
+      p.gold = (p.gold || 0) + R.gold;
+      if (typeof ensureGold === 'function') ensureGold(p);
+      got.push(`金币×${R.gold.toLocaleString()}`);
+    } else {
+      p.materials[k] = (p.materials[k] || 0) + R[k];
+      const m = DATA.MATERIALS[k];
+      got.push(`${m ? m.name : k}×${R[k]}`);
+    }
+  }
+  recalcStats(p);
+  return { ok:true, killed:st.killed, got };
 }
-
 /* ================= 魂器 ================= */
 function soulEnsure(p) {
   if (!p.souls || typeof p.souls !== 'object') p.souls = {};
@@ -8632,7 +8656,11 @@ function monsterDie(m) {
   if (m.isBoss) {
     p.bossKills++;
     if (m.isWorldBoss && typeof wbFinish === 'function') {
-      wbFinish(p, m.wbIdx, true);
+      const _wbr = wbFinish(p, m.wbIdx, true);
+      if (_wbr && _wbr.got && _wbr.got.length) {
+        if (typeof toast === 'function') toast('🏆 世界BOSS 奖励：' + _wbr.got.join(' · '));
+        if (typeof logMsg === 'function') logMsg('🏆 世界BOSS 奖励：' + _wbr.got.join(' · '), 'loot');
+      }
       G.wb = null;
       if (typeof bigAnnounce === 'function') bigAnnounce('🏆 世界BOSS 击杀 · ' + m.name, '#ffd24a');
       if (typeof Sfx !== 'undefined') Sfx.play('bossDie');
@@ -14902,7 +14930,7 @@ function challengeHtml() {
   const wb = wbState(p);
   const t = (typeof towerInit === 'function') ? (towerInit(), G.tower) : { attempts: 0, best: 0 };
   const wbText = wb.allDone ? '三只已全部击杀'
-    : (wb.used ? '今日已挑战' : (wb.lvOk ? `今日可挑战：${DATA.WORLD_BOSSES[wb.nextIdx].name}` : `需 Lv.${DATA.WB_REQLV}`));
+    : (wb.clearedToday ? '今日已通关' : (wb.lvOk ? `今日可挑战：${DATA.WORLD_BOSSES[wb.nextIdx].name}` : `需 Lv.${DATA.WB_REQLV}`));
   return `<div class="ch-entry" data-ch-go="tower">
       <div class="ce-ic tower">🏯</div>
       <div class="ce-main">
@@ -14915,7 +14943,7 @@ function challengeHtml() {
       <div class="ce-ic wb">☠</div>
       <div class="ce-main">
         <div class="ce-nm">世界 BOSS</div>
-        <div class="ce-sub">${wbText}　·　限时 ${DATA.WB_TIME} 秒　·　每天 1 次</div>
+        <div class="ce-sub">${wbText}　·　限时 ${DATA.WB_TIME} 秒　·　失败可重进</div>
       </div>
       <div class="ce-go">进入 →</div>
     </div>`;
@@ -14929,13 +14957,15 @@ function worldBossHtml() {
     <span>世界 BOSS</span>
     <span class="wb-sub">每天 1 次 · 0 点刷新 · 每场限时 ${DATA.WB_TIME} 秒 · Lv.${DATA.WB_REQLV}+</span>
   </div>
-  <div class="wb-tip">按顺序挑战：<b>打完上一只才能进入下一只</b>；失败或超时同样消耗今日次数。</div>
+  <div class="wb-tip">按顺序挑战：<b>打完上一只才能进入下一只</b>；每次限时 ${DATA.WB_TIME} 秒，<b>失败/超时可以无限重试</b>，成功一次后当天不能再进。</div>
   <div class="wb-list">`;
   DATA.WORLD_BOSSES.forEach((b, i) => {
     const cleared = i < wb.killed;
-    const isNext = i === wb.nextIdx && !wb.used;
-    const locked = i > wb.nextIdx || (i === wb.nextIdx && wb.used);
-    let state = cleared ? '已击杀' : (isNext ? (wb.lvOk ? '可挑战' : '等级不足') : (wb.used && i === wb.nextIdx ? '今日已用完' : '未解锁'));
+    const isNext = i === wb.nextIdx && !wb.clearedToday;
+    let state = cleared ? '已击杀' : (isNext ? (wb.lvOk ? '可挑战' : '等级不足') : (i === wb.nextIdx && wb.clearedToday ? '今日已通关' : '未解锁'));
+    const rw = DATA.WB_REWARD && DATA.WB_REWARD[i] ? DATA.WB_REWARD[i] : {};
+    const rwTxt = Object.keys(rw).map(k => k === 'gold' ? `金币×${fmt(rw.gold)}`
+      : `${(DATA.MATERIALS[k] || {}).name || k}×${rw[k]}`).join(' + ');
     html += `<div class="wb-card${cleared ? ' done' : ''}${isNext && wb.lvOk ? ' ready' : ''}"
         style="border-color:${b.color}${cleared ? '55' : '99'}">
       <div class="wb-idx" style="background:${b.color}">${i + 1}</div>
@@ -14943,6 +14973,7 @@ function worldBossHtml() {
         <div class="wb-nm" style="color:${b.color}">${b.name}<span class="wb-state">${state}</span></div>
         <div class="wb-desc">${b.desc}</div>
         <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>　攻击 <b>${fmt(b.atk)}</b></div>
+        <div class="wb-rw">通关奖励：<b>${rwTxt}</b></div>
       </div>
       ${isNext && wb.lvOk
         ? `<button class="wb-btn" data-wb-enter="1">挑战</button>`
@@ -14951,7 +14982,7 @@ function worldBossHtml() {
   });
   html += `</div>`;
   if (!wb.lvOk) html += `<div class="wb-note">达到 Lv.${DATA.WB_REQLV} 才能挑战世界 BOSS（当前 Lv.${p.level}）</div>`;
-  else if (wb.used) html += `<div class="wb-note">今日次数已用完，明天 0 点刷新。</div>`;
+  else if (wb.clearedToday) html += `<div class="wb-note">今天已经通关一次，明天 0 点再来。</div>`;
   else if (wb.allDone) html += `<div class="wb-note" style="color:#5fdc4a">三只世界 BOSS 已全部击杀！</div>`;
   return html;
 }
@@ -17378,7 +17409,7 @@ function stepGame(dt) {
       G.wb.active = false;
       const idx = G.wb.idx;
       if (typeof wbFinish === 'function') wbFinish(G.player, idx, false);
-      if (typeof toast === 'function') toast('⏱ 时间到！世界BOSS 未击杀，明天再来');
+      if (typeof toast === 'function') toast('⏱ 时间到！可以再进一次继续挑战');
       if (typeof logMsg === 'function') logMsg('⏱ 世界BOSS 挑战超时', 'bad');
       if (typeof saveGame === 'function') saveGame();
       setTimeout(() => { if (typeof goTown === 'function') goTown(); }, 800);

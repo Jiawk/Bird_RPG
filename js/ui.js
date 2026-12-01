@@ -4185,7 +4185,7 @@ function challengeHtml() {
   const wb = wbState(p);
   const t = (typeof towerInit === 'function') ? (towerInit(), G.tower) : { attempts: 0, best: 0 };
   const wbText = wb.allDone ? '三只已全部击杀'
-    : (wb.used ? '今日已挑战' : (wb.lvOk ? `今日可挑战：${DATA.WORLD_BOSSES[wb.nextIdx].name}` : `需 Lv.${DATA.WB_REQLV}`));
+    : (wb.clearedToday ? '今日已通关' : (wb.lvOk ? `今日可挑战：${DATA.WORLD_BOSSES[wb.nextIdx].name}` : `需 Lv.${DATA.WB_REQLV}`));
   return `<div class="ch-entry" data-ch-go="tower">
       <div class="ce-ic tower">🏯</div>
       <div class="ce-main">
@@ -4198,7 +4198,7 @@ function challengeHtml() {
       <div class="ce-ic wb">☠</div>
       <div class="ce-main">
         <div class="ce-nm">世界 BOSS</div>
-        <div class="ce-sub">${wbText}　·　限时 ${DATA.WB_TIME} 秒　·　每天 1 次</div>
+        <div class="ce-sub">${wbText}　·　限时 ${DATA.WB_TIME} 秒　·　失败可重进</div>
       </div>
       <div class="ce-go">进入 →</div>
     </div>`;
@@ -4212,13 +4212,15 @@ function worldBossHtml() {
     <span>世界 BOSS</span>
     <span class="wb-sub">每天 1 次 · 0 点刷新 · 每场限时 ${DATA.WB_TIME} 秒 · Lv.${DATA.WB_REQLV}+</span>
   </div>
-  <div class="wb-tip">按顺序挑战：<b>打完上一只才能进入下一只</b>；失败或超时同样消耗今日次数。</div>
+  <div class="wb-tip">按顺序挑战：<b>打完上一只才能进入下一只</b>；每次限时 ${DATA.WB_TIME} 秒，<b>失败/超时可以无限重试</b>，成功一次后当天不能再进。</div>
   <div class="wb-list">`;
   DATA.WORLD_BOSSES.forEach((b, i) => {
     const cleared = i < wb.killed;
-    const isNext = i === wb.nextIdx && !wb.used;
-    const locked = i > wb.nextIdx || (i === wb.nextIdx && wb.used);
-    let state = cleared ? '已击杀' : (isNext ? (wb.lvOk ? '可挑战' : '等级不足') : (wb.used && i === wb.nextIdx ? '今日已用完' : '未解锁'));
+    const isNext = i === wb.nextIdx && !wb.clearedToday;
+    let state = cleared ? '已击杀' : (isNext ? (wb.lvOk ? '可挑战' : '等级不足') : (i === wb.nextIdx && wb.clearedToday ? '今日已通关' : '未解锁'));
+    const rw = DATA.WB_REWARD && DATA.WB_REWARD[i] ? DATA.WB_REWARD[i] : {};
+    const rwTxt = Object.keys(rw).map(k => k === 'gold' ? `金币×${fmt(rw.gold)}`
+      : `${(DATA.MATERIALS[k] || {}).name || k}×${rw[k]}`).join(' + ');
     html += `<div class="wb-card${cleared ? ' done' : ''}${isNext && wb.lvOk ? ' ready' : ''}"
         style="border-color:${b.color}${cleared ? '55' : '99'}">
       <div class="wb-idx" style="background:${b.color}">${i + 1}</div>
@@ -4226,6 +4228,7 @@ function worldBossHtml() {
         <div class="wb-nm" style="color:${b.color}">${b.name}<span class="wb-state">${state}</span></div>
         <div class="wb-desc">${b.desc}</div>
         <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>　攻击 <b>${fmt(b.atk)}</b></div>
+        <div class="wb-rw">通关奖励：<b>${rwTxt}</b></div>
       </div>
       ${isNext && wb.lvOk
         ? `<button class="wb-btn" data-wb-enter="1">挑战</button>`
@@ -4234,7 +4237,7 @@ function worldBossHtml() {
   });
   html += `</div>`;
   if (!wb.lvOk) html += `<div class="wb-note">达到 Lv.${DATA.WB_REQLV} 才能挑战世界 BOSS（当前 Lv.${p.level}）</div>`;
-  else if (wb.used) html += `<div class="wb-note">今日次数已用完，明天 0 点刷新。</div>`;
+  else if (wb.clearedToday) html += `<div class="wb-note">今天已经通关一次，明天 0 点再来。</div>`;
   else if (wb.allDone) html += `<div class="wb-note" style="color:#5fdc4a">三只世界 BOSS 已全部击杀！</div>`;
   return html;
 }

@@ -621,7 +621,11 @@ function monsterDie(m) {
   if (m.isBoss) {
     p.bossKills++;
     if (m.isWorldBoss && typeof wbFinish === 'function') {
-      wbFinish(p, m.wbIdx, true);
+      const _wbr = wbFinish(p, m.wbIdx, true);
+      if (_wbr && _wbr.got && _wbr.got.length) {
+        if (typeof toast === 'function') toast('🏆 世界BOSS 奖励：' + _wbr.got.join(' · '));
+        if (typeof logMsg === 'function') logMsg('🏆 世界BOSS 奖励：' + _wbr.got.join(' · '), 'loot');
+      }
       G.wb = null;
       if (typeof bigAnnounce === 'function') bigAnnounce('🏆 世界BOSS 击杀 · ' + m.name, '#ffd24a');
       if (typeof Sfx !== 'undefined') Sfx.play('bossDie');

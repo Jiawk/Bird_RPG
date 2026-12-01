@@ -651,7 +651,7 @@ function stepGame(dt) {
       G.wb.active = false;
       const idx = G.wb.idx;
       if (typeof wbFinish === 'function') wbFinish(G.player, idx, false);
-      if (typeof toast === 'function') toast('⏱ 时间到！世界BOSS 未击杀，明天再来');
+      if (typeof toast === 'function') toast('⏱ 时间到！可以再进一次继续挑战');
       if (typeof logMsg === 'function') logMsg('⏱ 世界BOSS 挑战超时', 'bad');
       if (typeof saveGame === 'function') saveGame();
       setTimeout(() => { if (typeof goTown === 'function') goTown(); }, 800);

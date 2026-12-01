@@ -1876,13 +1876,15 @@ function activityClaim(p) {
 
 
 /* ================= 世界 BOSS ================= */
+/* 规则：每天每只只能成功一次；失败可无限重试；打完第一只才能打第二只 */
 function wbEnsure(p) {
   const today = todayStr();
   if (!p.wboss || p.wboss.date !== today) {
-    p.wboss = { date: today, used: false, killed: (p.wboss && p.wboss.killed) || 0 };
+    const killed = (p.wboss && p.wboss.killed) || 0;
+    p.wboss = { date: today, killed, clearedToday: false };
   }
   if (typeof p.wboss.killed !== 'number') p.wboss.killed = 0;
-  if (typeof p.wboss.used !== 'boolean') p.wboss.used = false;
+  if (typeof p.wboss.clearedToday !== 'boolean') p.wboss.clearedToday = false;
   return p.wboss;
 }
 function wbNextIdx(p) {
@@ -1894,28 +1896,42 @@ function wbState(p) {
   const idx = wbNextIdx(p);
   const lvOk = p.level >= DATA.WB_REQLV;
   return {
-    killed: st.killed, used: st.used, lvOk, nextIdx: idx,
+    killed: st.killed, clearedToday: st.clearedToday, lvOk, nextIdx: idx,
     allDone: idx < 0,
-    canEnter: lvOk && !st.used && idx >= 0
+    canEnter: lvOk && !st.clearedToday && idx >= 0
   };
 }
-/* 进入世界 BOSS：返回 { ok, idx, roomId, boss } */
 function wbEnter(p) {
   const st = wbState(p);
   if (!st.lvOk) return { ok:false, msg:`需要 Lv.${DATA.WB_REQLV} 才能挑战世界 BOSS` };
-  if (st.used) return { ok:false, msg:'今天已经挑战过了，明天 0 点刷新' };
   if (st.allDone) return { ok:false, msg:'三只世界 BOSS 已全部击杀' };
+  if (st.clearedToday) return { ok:false, msg:'今天已经击杀过了，明天 0 点再战' };
   const def = DATA.WORLD_BOSSES[st.nextIdx];
   return { ok:true, idx: st.nextIdx, roomId: 201 + st.nextIdx, def };
 }
-/* 结算：win=true 表示击杀 */
+/* 结算：win=true 才算通关（失败不消耗次数，可无限重试） */
 function wbFinish(p, idx, win) {
   const st = wbEnsure(p);
-  st.used = true;
-  if (win && idx >= 0 && idx + 1 > st.killed) st.killed = idx + 1;
-  return st;
+  if (!win) return { ok:false, killed:st.killed };
+  st.clearedToday = true;
+  if (idx >= 0 && idx + 1 > st.killed) st.killed = idx + 1;
+  // 发奖
+  const R = (DATA.WB_REWARD && DATA.WB_REWARD[idx]) || {};
+  const got = [];
+  for (const k in R) {
+    if (k === 'gold') {
+      p.gold = (p.gold || 0) + R.gold;
+      if (typeof ensureGold === 'function') ensureGold(p);
+      got.push(`金币×${R.gold.toLocaleString()}`);
+    } else {
+      p.materials[k] = (p.materials[k] || 0) + R[k];
+      const m = DATA.MATERIALS[k];
+      got.push(`${m ? m.name : k}×${R[k]}`);
+    }
+  }
+  recalcStats(p);
+  return { ok:true, killed:st.killed, got };
 }
-
 /* ================= 魂器 ================= */
 function soulEnsure(p) {
   if (!p.souls || typeof p.souls !== 'object') p.souls = {};

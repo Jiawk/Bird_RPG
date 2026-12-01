@@ -1303,11 +1303,7 @@ function drawProjectile(pr) {
     return;
   }
 
-  // ---- 箭矢：优先用 SPINE 烘焙精灵表 ----
-  if (pr.shape === 'arrow' && fxReady('base_fly_arrow')) {
-    drawFxSprite('base_fly_arrow', x, y, { scale: 0.62, loop: true, rot: ang });
-    return;
-  }
+  // 箭矢一律走下面的程序化绘制（原来的 SPINE 光刃在高攻速下会糊成一片）
 
   // ---- 火球：程序化绘制（精灵表未就绪时的兜底）----
   if (pr.shape === 'fireball') {
@@ -1369,20 +1365,17 @@ function drawProjectile(pr) {
   }
 
   if (pr.shape === 'arrow') {
-    // 箭矢：细长箭杆 + 箭头 + 拖尾
+    // 箭矢：木杆 + 箭头 + 尾羽（细长、不发光，高攻速也清爽）
     CTX.save();
     CTX.translate(x, y);
     CTX.rotate(ang);
-    const g = CTX.createLinearGradient(-30, 0, 12, 0);
-    g.addColorStop(0, 'rgba(216,240,255,0)');
-    g.addColorStop(1, pr.color);
-    CTX.strokeStyle = g; CTX.lineWidth = 2.5; CTX.lineCap = 'round';
-    CTX.beginPath(); CTX.moveTo(-28, 0); CTX.lineTo(8, 0); CTX.stroke();
-    CTX.fillStyle = '#fff';
-    CTX.beginPath(); CTX.moveTo(14, 0); CTX.lineTo(6, -4); CTX.lineTo(6, 4); CTX.closePath(); CTX.fill();
-    CTX.strokeStyle = 'rgba(255,255,255,.65)'; CTX.lineWidth = 1.5;
-    CTX.beginPath(); CTX.moveTo(-6, 0); CTX.lineTo(-12, -4); CTX.stroke();
-    CTX.beginPath(); CTX.moveTo(-6, 0); CTX.lineTo(-12, 4); CTX.stroke();
+    CTX.strokeStyle = '#c8a878'; CTX.lineWidth = 2; CTX.lineCap = 'butt';
+    CTX.beginPath(); CTX.moveTo(-16, 0); CTX.lineTo(6, 0); CTX.stroke();
+    CTX.fillStyle = '#e8eef5';
+    CTX.beginPath(); CTX.moveTo(12, 0); CTX.lineTo(4, -3.2); CTX.lineTo(4, 3.2); CTX.closePath(); CTX.fill();
+    CTX.strokeStyle = '#f0f4ff'; CTX.lineWidth = 1.4;
+    CTX.beginPath(); CTX.moveTo(-14, 0); CTX.lineTo(-18, -3.4); CTX.stroke();
+    CTX.beginPath(); CTX.moveTo(-14, 0); CTX.lineTo(-18, 3.4); CTX.stroke();
     CTX.restore();
     return;
   }

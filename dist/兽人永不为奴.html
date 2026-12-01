@@ -4588,18 +4588,22 @@ DATA.SOULS = [
 ];
 /* 每阶数值（第 1 阶 ~ 第 10 阶）：按专精给不同成长 */
 DATA.SOUL_TIERS = 10;
+/* 魂器每阶数值：Lv.1 就是「激活基础属性」，Lv.10 = 基础 × 2（线性过渡） */
+DATA.SOUL_BASE = {
+  atk: 0.10,        // 攻击力 +10% → 满阶 +20%
+  hp: 0.15,         // 生命上限 +15% → +30%
+  armor: 0.20,      // 护甲 +20% → +40%
+  as: 0.04,         // 攻击速度 +4% → +8%
+  crit: 0.05,       // 暴击率 +5% → +10%
+  critDmg: 0.15,    // 暴击伤害 +15% → +30%
+  lifesteal: 0.02   // 吸血 +2% → +4%
+};
 DATA.soulValue = (stat, lv) => {
+  const base = DATA.SOUL_BASE[stat];
+  if (!base) return 0;
   const n = Math.max(0, Math.min(DATA.SOUL_TIERS, lv));
-  switch (stat) {
-    case 'atk':      return 0.02 * n;      // 攻击 +2%/阶
-    case 'hp':       return 0.03 * n;      // 生命 +3%/阶
-    case 'armor':    return 0.04 * n;      // 护甲 +4%/阶
-    case 'as':       return 0.008 * n;     // 攻速 +0.8%/阶
-    case 'crit':     return 0.004 * n;     // 暴击率 +0.4%/阶
-    case 'critDmg':  return 0.03 * n;      // 暴击伤害 +3%/阶
-    case 'lifesteal':return 0.004 * n;     // 吸血 +0.4%/阶
-    default: return 0;
-  }
+  if (n <= 0) return 0;                                  // 未激活 = 0
+  return +(base * (1 + (n - 1) / (DATA.SOUL_TIERS - 1))).toFixed(4);
 };
 /* 升到第 lv 阶的花费 */
 DATA.soulCost = (lv) => ({

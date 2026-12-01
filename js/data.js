@@ -1386,3 +1386,30 @@ DATA.SOUL_CODE_MAP = (function () {
   for (const k in DATA.SOUL_CODES) DATA.SOUL_CODES[k].forEach(c => { m[c] = k; });
   return m;
 })();
+
+/* ================= 世界 BOSS（每天 1 次，限时 60 秒） ================= */
+DATA.WB_REQLV = 45;
+DATA.WB_TIME = 60;
+/* 血量按「40s 打掉第三只」反推：DPS ≈ 攻击 40207 × 暴击期望 2.78 × 攻速 32.8 ≈ 367 万/秒
+   boss3 护甲 10000 → 减伤 33.3% → 有效 DPS 244 万 → 98M 血量 ≈ 40 秒 */
+DATA.WORLD_BOSSES = [
+  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:46000000, atk:2500, armor:4000,
+    color:'#ff7a3c', desc:'烈焰缠身，血量最薄的一只' },
+  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:73000000, atk:3500, armor:7000,
+    color:'#b45cff', desc:'深渊之力，攻防全面强化' },
+  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:98000000, atk:4500, armor:10000,
+    color:'#ff3b8a', desc:'虚空尽头，最厚血最硬甲' }
+];
+/* 世界 BOSS 本体现在走独立数值，不吃难度倍率 */
+DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:46000000, atk:2500, armor:4000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
+DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:73000000, atk:3500, armor:7000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
+DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:98000000, atk:4500, armor:10000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
+
+/* 三张世界 BOSS 场景（只能从挑战入口进） */
+DATA.WB_ROOMS = DATA.WORLD_BOSSES.map((b, i) => ({
+  id: 201 + i, name: b.name, lv: 45, reqLv: 45,
+  mons: 'skeleton', boss: b.boss, count: 0, elite: 0, bosses: 1,
+  bg: '#1a1220', accent: b.color, desc: b.desc,
+  wb: true, wbIdx: i
+}));
+DATA.WB_ROOMS.forEach(r => DATA.ROOMS.push(r));

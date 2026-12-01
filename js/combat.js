@@ -85,6 +85,11 @@ function damageMonster(m, amount, type, isDot) {
   if (!isDot && p.stats.relicPct > 0 && m.hpMax > 0) {
     dmg += Math.max(1, Math.round(m.hpMax * p.stats.relicPct));
   }
+  // 怪物护甲减伤（世界BOSS 才有 armor 字段）
+  if (!isDot && m.armor) {
+    const dr = m.armor / (m.armor + 20000);
+    dmg *= (1 - dr);
+  }
   dmg = Math.max(1, Math.round(dmg));
   // 天赋：绝杀之力（普攻与技能均可触发，BOSS 免疫）
   if (!isDot && typeof talentEffect === 'function' && !m.isBoss) {
@@ -615,6 +620,14 @@ function monsterDie(m) {
   p.kills++;
   if (m.isBoss) {
     p.bossKills++;
+    if (m.isWorldBoss && typeof wbFinish === 'function') {
+      wbFinish(p, m.wbIdx, true);
+      G.wb = null;
+      if (typeof bigAnnounce === 'function') bigAnnounce('🏆 世界BOSS 击杀 · ' + m.name, '#ffd24a');
+      if (typeof Sfx !== 'undefined') Sfx.play('bossDie');
+      saveGame();
+      setTimeout(() => { if (typeof goTown === 'function') goTown(); }, 2200);
+    }
     if (typeof activityBossKill === 'function') activityBossKill(p);   // 日活：BOSS 击杀计数
     // 记录「哪个难度的 BOSS」→ 解锁更高难度
     p.bossKillsByDiff = p.bossKillsByDiff || {};

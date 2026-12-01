@@ -70,7 +70,21 @@ function enterRoom(roomId) {
     if (typeof Sfx !== 'undefined') Sfx.play(room.daily ? 'enterFallback' : 'enter');
     // 玩家从下往上打
     p.x = W / 2; p.y = H * 0.85;
-    if (room.daily) {
+    if (room.wb) {
+      // 世界 BOSS：只刷 1 只本体，无小怪、不刷新
+      const bd = DATA.WORLD_BOSSES[room.wbIdx];
+      const bp2 = { x: W / 2, y: H * 0.32 };
+      const b2 = makeMonster(bd.boss, bp2.x, bp2.y, true, 45, 'normal');
+      b2.hp = bd.hp; b2.hpMax = bd.hp;
+      b2.atk = bd.atk;
+      b2.armor = bd.armor;
+      b2.name = bd.name;
+      b2.isWorldBoss = true;
+      b2.wbIdx = room.wbIdx;
+      w.monsters.push(b2);
+      G.wb = { active: true, t: DATA.WB_TIME, idx: room.wbIdx, roomId };
+      p.x = W / 2; p.y = H * 0.78;
+    } else if (room.daily) {
       room.dailyLv = Math.max(1, p.level);          // 怪物等级跟随玩家
       for (let i = 0; i < (room.count || 18); i++) {
         const pos = randomSpawnPos(w, false);
@@ -103,7 +117,7 @@ function buildTown() {
     { id: nextId(), kind: 'save',     name: '存档石碑',        ...P(0.62, 0.58), r: 24, color: '#9fe6b8' },
     { id: nextId(), kind: 'quest',    name: '任务官 · 黄仁勋',    ...P(0.50, 0.42), r: 24, color: '#ff9a6b' },
     { id: nextId(), kind: 'craft',    name: '锻造台',          ...P(0.72, 0.60), r: 24, color: '#c9a24a' },
-    { id: nextId(), kind: 'tower',    name: '试炼之塔 · 入口',  ...P(0.30, 0.62), r: 26, color: '#b45cff' },
+    { id: nextId(), kind: 'tower',    name: '挑战入口',        ...P(0.30, 0.62), r: 26, color: '#b45cff' },
     { id: nextId(), kind: 'warehouse',name: '仓库 · 大木箱',      ...P(0.62, 0.32), r: 26, color: '#c8973f' },
     { id: nextId(), kind: 'notice',   name: '公告牌',           ...P(0.80, 0.46), r: 26, color: '#ffd24a' },
     { id: nextId(), kind: 'tutorial', name: '新手指引',         ...P(0.62, 0.74), r: 24, color: '#5fd45f' },
@@ -185,6 +199,7 @@ function makeMonster(kindKey, x, y, isBoss, level, diff, isElite) {
 
 function spawnWave(room) {
   if (G.tower && G.tower.active) return;   // 爬塔层不补怪
+  if (room && room.wb) return;             // 世界BOSS 不刷小怪
   const w = G.world;
   const normal = w.monsters.filter(m => !m.isBoss && !m.isElite && m.alive).length;
   const elite  = w.monsters.filter(m => m.isElite && m.alive).length;
@@ -201,6 +216,7 @@ function spawnWave(room) {
 }
 
 function spawnBoss(room) {
+  if (room && room.wb) return;             // 世界BOSS 本体单独生成
   const w = G.world;
   const alive = w.monsters.filter(m => m.isBoss && m.alive).length;
   const want = room.bosses || 2;

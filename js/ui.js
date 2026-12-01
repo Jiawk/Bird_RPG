@@ -444,6 +444,16 @@ function updateHUD(dt) {
   if (typeof updateMountHud === 'function') updateMountHud();
   if (typeof updatePetHud === 'function') updatePetHud();
   if (typeof updateActivityDot === 'function') updateActivityDot();
+  // 世界BOSS 倒计时
+  const _wt = document.getElementById('wbTimer');
+  if (_wt) {
+    if (G.wb && G.wb.active) {
+      _wt.classList.remove('hidden');
+      const v = document.getElementById('wbTimerVal');
+      if (v) v.textContent = Math.ceil(Math.max(0, G.wb.t));
+      _wt.classList.toggle('warn', G.wb.t <= 10);
+    } else _wt.classList.add('hidden');
+  }
   const need = DATA.expForLevel(p.level);
   const xpPct = p.level >= DATA.MAX_LEVEL ? 100 : clamp(p.exp / need, 0, 1) * 100;
 
@@ -939,8 +949,8 @@ function handleCommand(act) {
     case 'activity': toggleModal('activity', '日常活跃', activityHtml); break;
     case 'codexCollect': toggleModal('codexCollect', '收藏图鉴', codexCollectHtml); break;
     case 'debug': toggleModal('debug', '调试面板 · N', debugHtml); break;
-    case 'tower': toggleModal('tower', '爬塔 · 试炼之塔', towerHtml); break;
-    case 'tower': toggleModal('tower', '爬塔 · 试炼之塔', towerHtml); break;
+    case 'tower': toggleModal('challenge', '挑战入口', challengeHtml); break;
+    case 'wb': toggleModal('wb', '世界 BOSS', worldBossHtml); break;
     case 'enhance': toggleModal('enhance', '铁匠 · 装备强化', enhanceHtml); break;
     case 'salvageMythic': {
       const list = mythicSalvageList(G.player);
@@ -2218,7 +2228,8 @@ function interactNPC(target) {
     case 'beastmaster': toggleModal('beast', '驯兽师 · 铃', beastMenuHtml); break;
     case 'beast': toggleModal('beast', '驯兽师 · 铃', beastMenuHtml); break;
     case 'tutorial': toggleModal('tutorial', '新手指引', tutorialHtml); break;
-    case 'tower': toggleModal('tower', '爬塔 · 试炼之塔', towerHtml); break;
+    case 'tower': toggleModal('challenge', '挑战入口', challengeHtml); break;
+    case 'wb': toggleModal('wb', '世界 BOSS', worldBossHtml); break;
   }
 }
 
@@ -4167,6 +4178,79 @@ function codexCollectHtml() {
   return html;
 }
 
+
+/* ---------------- 挑战入口（试炼之塔 / 世界BOSS） ---------------- */
+function challengeHtml() {
+  const p = G.player;
+  const wb = wbState(p);
+  const t = (typeof towerInit === 'function') ? (towerInit(), G.tower) : { attempts: 0, best: 0 };
+  const wbText = wb.allDone ? '三只已全部击杀'
+    : (wb.used ? '今日已挑战' : (wb.lvOk ? `今日可挑战：${DATA.WORLD_BOSSES[wb.nextIdx].name}` : `需 Lv.${DATA.WB_REQLV}`));
+  return `<div class="ch-entry" data-ch-go="tower">
+      <div class="ce-ic tower">🏯</div>
+      <div class="ce-main">
+        <div class="ce-nm">挑战之塔</div>
+        <div class="ce-sub">逐层往上打，最高 ${DATA.TOWER.maxFloor} 层 · 今日剩余 ${t.attempts}/${DATA.TOWER.dailyAttempts} 次</div>
+      </div>
+      <div class="ce-go">进入 →</div>
+    </div>
+    <div class="ch-entry wb" data-ch-go="wb">
+      <div class="ce-ic wb">☠</div>
+      <div class="ce-main">
+        <div class="ce-nm">世界 BOSS</div>
+        <div class="ce-sub">${wbText}　·　限时 ${DATA.WB_TIME} 秒　·　每天 1 次</div>
+      </div>
+      <div class="ce-go">进入 →</div>
+    </div>`;
+}
+
+/* ---------------- 世界BOSS ---------------- */
+function worldBossHtml() {
+  const p = G.player;
+  const wb = wbState(p);
+  let html = `<div class="wb-head">
+    <span>世界 BOSS</span>
+    <span class="wb-sub">每天 1 次 · 0 点刷新 · 每场限时 ${DATA.WB_TIME} 秒 · Lv.${DATA.WB_REQLV}+</span>
+  </div>
+  <div class="wb-tip">按顺序挑战：<b>打完上一只才能进入下一只</b>；失败或超时同样消耗今日次数。</div>
+  <div class="wb-list">`;
+  DATA.WORLD_BOSSES.forEach((b, i) => {
+    const cleared = i < wb.killed;
+    const isNext = i === wb.nextIdx && !wb.used;
+    const locked = i > wb.nextIdx || (i === wb.nextIdx && wb.used);
+    let state = cleared ? '已击杀' : (isNext ? (wb.lvOk ? '可挑战' : '等级不足') : (wb.used && i === wb.nextIdx ? '今日已用完' : '未解锁'));
+    html += `<div class="wb-card${cleared ? ' done' : ''}${isNext && wb.lvOk ? ' ready' : ''}"
+        style="border-color:${b.color}${cleared ? '55' : '99'}">
+      <div class="wb-idx" style="background:${b.color}">${i + 1}</div>
+      <div class="wb-main">
+        <div class="wb-nm" style="color:${b.color}">${b.name}<span class="wb-state">${state}</span></div>
+        <div class="wb-desc">${b.desc}</div>
+        <div class="wb-stat">生命 <b>${fmt(b.hp)}</b>　护甲 <b>${b.armor}</b>　攻击 <b>${fmt(b.atk)}</b></div>
+      </div>
+      ${isNext && wb.lvOk
+        ? `<button class="wb-btn" data-wb-enter="1">挑战</button>`
+        : `<button class="wb-btn off" disabled>${cleared ? '已通过' : '锁定'}</button>`}
+    </div>`;
+  });
+  html += `</div>`;
+  if (!wb.lvOk) html += `<div class="wb-note">达到 Lv.${DATA.WB_REQLV} 才能挑战世界 BOSS（当前 Lv.${p.level}）</div>`;
+  else if (wb.used) html += `<div class="wb-note">今日次数已用完，明天 0 点刷新。</div>`;
+  else if (wb.allDone) html += `<div class="wb-note" style="color:#5fdc4a">三只世界 BOSS 已全部击杀！</div>`;
+  return html;
+}
+
+/* 进入世界BOSS */
+function enterWorldBoss() {
+  const r = wbEnter(G.player);
+  if (!r.ok) { toast(r.msg); return; }
+  saveGame();
+  closeModal();
+  enterRoom(r.roomId);
+  if (typeof Sfx !== 'undefined') Sfx.play('enter');
+  bigAnnounce('☠ 世界BOSS · ' + r.def.name, r.def.color);
+  toast(`限时 ${DATA.WB_TIME} 秒，击杀它！`);
+}
+
 /* ---------------- 爬塔 ---------------- */
 function todayStr() {
   const d = new Date();
@@ -5543,6 +5627,11 @@ function mountSound(key) {
     closeModal(); enterRoom(HOLY_TOWN); logMsg('穿过光门，来到圣光大陆', 'level');
   });
   body.querySelectorAll('[data-act-enhance]').forEach(b => b.onclick = () => openModal('enhance', '铁匠 · 装备强化', enhanceHtml()));
+  body.querySelectorAll('[data-ch-go]').forEach(b => b.onclick = () => {
+    if (b.dataset.chGo === 'tower') openModal('tower', '挑战之塔', towerHtml());
+    else openModal('wb', '世界 BOSS', worldBossHtml());
+  });
+  body.querySelectorAll('[data-wb-enter]').forEach(b => b.onclick = () => enterWorldBoss());
   body.querySelectorAll('[data-tower-start]').forEach(b => b.onclick = () => {
     if (typeof activityTowerTry === 'function') activityTowerTry(G.player);
     enterTower(+b.dataset.towerStart);

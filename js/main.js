@@ -644,6 +644,19 @@ function stepGame(dt) {
   updateWorld(dt);
   updatePet(dt);
   updateBattlePet(dt);
+  if (G.wb && G.wb.active) {
+    G.wb.t -= dt;
+    if (G.wb.t <= 0) {
+      G.wb.t = 0;
+      G.wb.active = false;
+      const idx = G.wb.idx;
+      if (typeof wbFinish === 'function') wbFinish(G.player, idx, false);
+      if (typeof toast === 'function') toast('⏱ 时间到！世界BOSS 未击杀，明天再来');
+      if (typeof logMsg === 'function') logMsg('⏱ 世界BOSS 挑战超时', 'bad');
+      if (typeof saveGame === 'function') saveGame();
+      setTimeout(() => { if (typeof goTown === 'function') goTown(); }, 800);
+    }
+  }
   updateTimers(dt);
   if (typeof hltTickStacks === 'function') hltTickStacks(G.player);
   updateCamera();

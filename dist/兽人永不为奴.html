@@ -3068,6 +3068,16 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .dock-gold{cursor:pointer}
 .dock-gold:hover #goldVal{color:#fff3c4}
 
+/* ============ 奖励图标 ============ */
+.rw-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px 1px 3px;margin:2px 4px 2px 0;
+  border-radius:12px;border:1px solid rgba(138,109,59,.5);background:rgba(24,18,10,.85);font-size:11px}
+.rw-chip b{font-weight:600}
+.rw-chip i{font-style:normal;color:#b9b09a;font-size:10.5px}
+.rw-ic{border-radius:3px;flex:0 0 auto;display:inline-block;vertical-align:middle}
+.rw-line{display:flex;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:11px;color:#8f8570}
+.dd-reward{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;font-size:11px}
+.dd-reward .rw-chip{font-size:10.5px}
+
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
 </head>
@@ -13127,14 +13137,14 @@ function dailyDungeonHtml() {
     const left = dailyLeft(p, r.key);
     const done = !!(p.dailyDone && p.dailyDone[r.key + '@' + todayStr()]);
     const ok = left > 0;
-    const mats = Object.keys(r.reward || {}).map(k =>
-      `${DATA.MATERIALS[k].name}×${r.reward[k]}`).join('　');
+    const rwList = Object.keys(r.reward || {}).map(k => ({ key:k, n:r.reward[k] }));
+    if (r.rewardGold) rwList.unshift({ key:'gold', label:'金币', n:r.rewardGold[1] });
     html += `<div class="dd-card ${ok ? '' : 'out'}">
       <div class="dd-ic" style="color:${r.color}">${r.icon}</div>
       <div class="dd-main">
         <div class="dd-name" style="color:${r.color}">${r.name}</div>
         <div class="dd-desc">${r.desc}</div>
-        <div class="dd-reward">🎁 ${mats}${r.rewardGold ? '　金币×' + fmt(r.rewardGold[0]) + '~' + fmt(r.rewardGold[1]) : ''}</div>
+        <div class="dd-reward">🎁 ${rwChips(rwList, 18)}</div>
       </div>
       <div class="dd-side">
         <div class="dd-left ${ok ? '' : 'zero'}">${done ? '今日已通关' : '剩余 ' + left + '/' + DATA.DAILY_LIMIT}</div>
@@ -13983,6 +13993,31 @@ function noticeLoad() {
     };
     x.send();
   } catch (e) {}
+}
+
+
+/* ---------------- 奖励图标（材料/金币统一展示） ---------------- */
+function rwIcon(key, size) {
+  const sz = size || 20;
+  if (key === 'gold') {
+    return `<span class="ic-sprite rw-ic" style="width:${sz}px;height:${sz}px;
+      background-size:${sz * EQUIP_COUNT}px ${sz}px;background-position:${-43 * sz}px 0"></span>`;
+  }
+  const i = MAT_IDX[key];
+  if (i === undefined) return '';
+  return `<span class="ic-sprite rw-ic" style="width:${sz}px;height:${sz}px;
+    background-size:${sz * EQUIP_COUNT}px ${sz}px;background-position:${-i * sz}px 0"></span>`;
+}
+/* list: [{key:'gold'|材料key, n:数量, label?:显示名}]，size 图标尺寸 */
+function rwChips(list, size) {
+  const sz = size || 20;
+  return (list || []).filter(Boolean).map(r => {
+    const M = (r.key === 'gold') ? { name: '金币', color: '#ffd24a' } : (DATA.MATERIALS[r.key] || { name: r.key, color: '#c9bfa6' });
+    const name = r.label || M.name;
+    const num = (r.n === undefined || r.n === null) ? '' : (r.key === 'gold' ? fmt(r.n) : ('×' + fmt(r.n)));
+    return `<span class="rw-chip" style="border-color:${M.color}55">
+      ${rwIcon(r.key, sz)}<b style="color:${M.color}">${name}</b>${num ? `<i>${num}</i>` : ''}</span>`;
+  }).join('');
 }
 
 /* ---------------- 材料详情 ---------------- */
@@ -15384,8 +15419,8 @@ function worldBossHtml() {
     const canGo = unlocked && !doneToday && wb.lvOk;
     let state = doneToday ? '今日已通关' : (unlocked ? (wb.lvOk ? '可挑战' : '等级不足') : '未解锁');
     const rw = DATA.WB_REWARD && DATA.WB_REWARD[i] ? DATA.WB_REWARD[i] : {};
-    const rwTxt = Object.keys(rw).map(k => k === 'gold' ? `金币×${fmt(rw.gold)}`
-      : `${(DATA.MATERIALS[k] || {}).name || k}×${rw[k]}`).join(' + ');
+    const rwList = Object.keys(rw).map(k => ({ key: k, n: rw[k] }));
+    const rwTxt = rwChips(rwList, 20);
     html += `<div class="wb-card${doneToday ? ' done' : ''}${canGo ? ' ready' : ''}"
         style="border-color:${b.color}${doneToday ? '55' : '99'}">
       <div class="wb-idx" style="background:${b.color}">${i + 1}</div>
@@ -15396,7 +15431,7 @@ function worldBossHtml() {
           （减伤 ${((b.armor / (b.armor + 20000)) * 100).toFixed(0)}%）　攻击 <b>${fmt(b.atk)}</b></div>
         ${b.cap ? `<div class="wb-cap">单次伤害上限 <b>${(b.cap * 100).toFixed(0)}%</b>（${fmt(Math.round(b.hp * b.cap))}）· 斩杀无效</div>` : ''}
         ${b.dps ? `<div class="wb-dps">每秒承伤上限 <b>${(b.dps * 100).toFixed(1)}%</b>（${fmt(Math.round(b.hp * b.dps))}/秒 → 最快 ${(1 / b.dps).toFixed(0)} 秒）</div>` : ''}
-        <div class="wb-rw">通关奖励：<b>${rwTxt}</b></div>
+        <div class="wb-rw">通关奖励：${rwTxt}</div>
       </div>
       ${canGo
         ? `<button class="wb-btn" data-wb-enter="${i}">挑战</button>`
@@ -15449,7 +15484,10 @@ function towerHtml() {
     <div class="nr-info">重新挑战，消耗 1 次机会</div></div>
     <button data-tower-start="1" ${t.attempts > 0 ? '' : 'disabled'}>重来</button></div>`;
   html += '</div>';
-  html += '<div style="font-size:11px;color:#8f8570;margin-top:10px">每层奖励：金币 · 强化石 · 强化保护券(每5层) · 技能强化券(每3层) · 技能突破券(每10层)</div>';
+  html += `<div class="rw-line">每层奖励：${rwChips([
+      { key:'gold', label:'金币' }, { key:'stone', label:'强化石' },
+      { key:'protect', label:'保护券(5层)' }, { key:'skillT', label:'技能强化券(3层)' },
+      { key:'breakT', label:'突破券(10层)' }], 18)}</div>`;
   return html;
 }
 function enterTower(floor, free) {
@@ -15675,7 +15713,12 @@ function questHtml() {
           ${done ? '<span style="color:#5fdc4a;font-size:11px">· 可领取</span>' : ''}</div>
         <div class="nr-info">在【${DATA.ROOMS[q.room].name}】击杀 ${q.need} 只　进度 ${q.have}/${q.need}</div>
         <div class="q-bar"><i style="width:${pct}%;background:${done?'#5fdc4a':'#c9a24a'}"></i></div>
-        <div class="nr-info" style="color:#ffd98a">${q.exp} 经验 · ${q.gold} 金 · 打造材料（${questMatText(q)}）</div>
+        <div class="rw-line" style="margin-top:5px">奖励：${rwChips(
+          [{ key:'gold', label:'金币', n:q.gold },
+           ...Object.keys(q.mats || DATA.QUEST_MATS).filter(k => (q.mats || DATA.QUEST_MATS)[k] > 0)
+             .map(k => ({ key:k, n:(q.mats || DATA.QUEST_MATS)[k] }))], 18)}
+          <span class="rw-chip" style="border-color:#8fd4ff55">
+            <b style="color:#8fd4ff">经验</b><i>×${q.exp}</i></span></div>
         </div>
         <div class="q-btns">
           <button class="q-nav" data-quest-nav="${q.room}" title="打开【${DATA.ROOMS[q.room].name}】地图">🧭 导航</button>

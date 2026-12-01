@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>管理后台 · 兽人永不为奴</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0b0906;color:#d8cfb8;font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+  padding:20px;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 0%,rgba(212,175,55,.09),transparent 60%)}
+h1{font-size:20px;color:#ffd98a;letter-spacing:.16em;font-weight:700;margin-bottom:4px}
+.sub{font-size:11.5px;color:#7d745f;margin-bottom:18px}
+.wrap{max-width:1180px;margin:0 auto;position:relative;z-index:1}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.card{background:linear-gradient(180deg,rgba(38,31,18,.95),rgba(12,9,5,.98));
+  border:1px solid #4a3d28;border-radius:5px;padding:12px 14px}
+.card .k{font-size:11px;color:#8f8570;letter-spacing:.08em}
+.card .v{font-size:24px;color:#ffd24a;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.card.on .v{color:#5fdc4a}
+.panel{background:linear-gradient(180deg,rgba(30,25,15,.9),rgba(10,8,4,.96));
+  border:1px solid #3a3123;border-radius:5px;margin-bottom:14px;overflow:hidden}
+.ph{padding:9px 14px;font-size:12.5px;color:#ffd98a;letter-spacing:.1em;
+  border-bottom:1px solid #3a3123;background:rgba(60,48,28,.35);
+  display:flex;justify-content:space-between;align-items:center}
+.pb{padding:10px 14px;max-height:340px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th{text-align:left;color:#8f8570;font-weight:600;padding:5px 8px;
+  border-bottom:1px solid #2a2318;position:sticky;top:0;background:#14100a}
+td{padding:5px 8px;border-bottom:1px solid rgba(58,49,35,.45);color:#b9b09a;white-space:nowrap}
+td.dim{color:#6b6558}
+.ok{color:#5fdc4a}.no{color:#ff5a40}
+.empty{text-align:center;color:#5a5348;padding:24px;font-size:12px}
+textarea,button{font-family:inherit}
+textarea{width:100%;height:64px;padding:8px 10px;font-size:12.5px;border-radius:3px;
+  background:#0d0a06;color:#f0e8d6;border:1px solid #4a3d28;outline:none;resize:vertical}
+textarea:focus{border-color:#d4af37}
+.row{display:flex;gap:8px;margin-top:8px}
+button{padding:8px 18px;font-size:12.5px;border-radius:3px;cursor:pointer;
+  color:#e8e0cc;border:1px solid #4a3d28;background:rgba(30,25,15,.9)}
+button:hover{border-color:#d4af37;color:#ffd24a}
+button.primary{border-color:#8a6d2f;color:#ffd24a;
+  background:linear-gradient(180deg,rgba(90,70,24,.95),rgba(26,20,8,.98))}
+input[type=text]{padding:8px 10px;font-size:12.5px;border-radius:3px;background:#0d0a06;
+  color:#f0e8d6;border:1px solid #4a3d28;outline:none;min-width:220px}
+input[type=text]:focus{border-color:#d4af37}
+.ug{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.ub{background:rgba(20,16,9,.7);border:1px solid #332b1e;border-radius:4px;padding:9px 11px}
+.ub .t{font-size:10.5px;color:#8f8570;letter-spacing:.1em;margin-bottom:5px}
+.ub .l{font-size:11.5px;color:#c8bfa8;line-height:1.85;display:flex;justify-content:space-between;gap:8px}
+.ub .l b{color:#ffd98a;font-weight:600}
+.ub .l.dim{color:#6b6558}
+.chip{display:inline-block;font-size:10.5px;padding:1px 7px;margin:2px 3px 2px 0;border-radius:2px;
+  border:1px solid #4a3d28;color:#c8bfa8;background:rgba(40,32,18,.7)}
+.chip.on{border-color:#8a6d2f;color:#ffd24a}
+.num{color:#ffd24a;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚔ 兽人永不为奴 · 管理后台</h1>
+  <div class="sub" id="who">加载中…</div>
+
+  <div class="cards">
+    <div class="card on"><div class="k">当前在线</div><div class="v" id="kOnline">-</div></div>
+    <div class="card"><div class="k">注册账号</div><div class="v" id="kUsers">-</div></div>
+    <div class="card"><div class="k">24h 登录</div><div class="v" id="kLogins">-</div></div>
+    <div class="card"><div class="k">24h 失败</div><div class="v" id="kFails">-</div></div>
+    <div class="card"><div class="k">云存档</div><div class="v" id="kSaves">-</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>📢 游戏公告（显示在游戏右上角）</span><span id="annState" class="dim"></span></div>
+    <div class="pb" style="max-height:none">
+      <textarea id="annText" placeholder="例：每晚 20 点在线送 100 抽！"></textarea>
+      <div class="row">
+        <button class="primary" id="saveAnn">保存公告</button>
+        <button id="clearAnn">清空公告</button>
+        <button id="grantNow">给在线玩家补发 100 抽（测试）</button>
+      </div>
+      <div style="font-size:11px;color:#6b6558;margin-top:8px">
+        每晚 20:00 会自动给在线玩家邮箱发送 100 抽（1000 BOSS击杀凭证），每天一次。
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>🟢 在线玩家</span><span class="dim" id="onCount"></span></div>
+    <div class="pb"><div id="onlineBox"><div class="empty">加载中…</div></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>🔍 用户查询</span><span class="dim" id="uqHint">输入用户名查看该玩家的全部数据</span></div>
+    <div class="pb" style="max-height:none">
+      <div class="row" style="margin-top:0">
+        <input type="text" id="uqName" placeholder="精确用户名，如 Bird">
+        <button class="primary" id="uqGo">查 询</button>
+      </div>
+      <div id="uqBox" style="margin-top:12px"><div class="empty">输入用户名后点查询</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>🔐 登录历史（最近 200 条）</span></div>
+    <div class="pb"><div id="loginBox"><div class="empty">加载中…</div></div></div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><span>📝 操作记录（最近 300 条）</span></div>
+    <div class="pb"><div id="auditBox"><div class="empty">加载中…</div></div></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ts = t => t ? new Date(t).toLocaleString('zh-CN', { hour12: false }) : '—';
+
+async function api(url, opt) {
+  const r = await fetch(url, Object.assign({ credentials: 'same-origin' }, opt || {}));
+  if (r.status === 403) { document.body.innerHTML = '<div style="padding:60px;text-align:center;color:#ff5a40">403 · 你没有管理员权限</div>'; throw new Error('403'); }
+  if (r.status === 401) { location.href = '/login'; throw new Error('401'); }
+  return r.json();
+}
+
+async function loadStats() {
+  const d = await api('/api/admin/stats');
+  if (!d.ok) return;
+  $('kOnline').textContent = d.stats.online;
+  $('kUsers').textContent = d.stats.users;
+  $('kLogins').textContent = d.stats.logins24;
+  $('kFails').textContent = d.stats.fails24;
+  $('kSaves').textContent = d.stats.saves;
+  if (!editing) $('annText').value = d.stats.announce || '';
+  $('annState').textContent = d.stats.announce ? '已设置' : '未设置';
+  $('onCount').textContent = d.online.length ? d.online.length + ' 人' : '无人在线';
+
+  $('onlineBox').innerHTML = d.online.length ? `<table><thead><tr>
+      <th>玩家</th><th>IP</th><th>最后心跳</th><th>设备</th></tr></thead><tbody>${
+    d.online.sort((a,b)=>b.last-a.last).map(u => `<tr>
+      <td style="color:#ffd24a">${esc(u.name)}</td>
+      <td class="dim">${esc(u.ip)}</td>
+      <td class="ok">${u.idle}s 前</td>
+      <td class="dim" style="max-width:340px;overflow:hidden;text-overflow:ellipsis">${esc(u.ua)}</td>
+    </tr>`).join('')}</tbody></table>` : '<div class="empty">当前无人在线</div>';
+}
+
+async function loadLogins() {
+  const d = await api('/api/admin/logins');
+  $('loginBox').innerHTML = d.rows.length ? `<table><thead><tr>
+      <th>时间</th><th>账号</th><th>结果</th><th>IP</th><th>设备</th></tr></thead><tbody>${
+    d.rows.map(r => `<tr>
+      <td class="dim">${ts(r.at)}</td>
+      <td style="color:#ffd24a">${esc(r.username)}</td>
+      <td class="${r.ok ? 'ok' : 'no'}">${r.ok ? '成功' : '失败'}</td>
+      <td class="dim">${esc(r.ip)}</td>
+      <td class="dim" style="max-width:300px;overflow:hidden;text-overflow:ellipsis">${esc(r.ua)}</td>
+    </tr>`).join('')}</tbody></table>` : '<div class="empty">暂无记录</div>';
+}
+
+async function loadAudit() {
+  const d = await api('/api/admin/audit');
+  $('auditBox').innerHTML = d.rows.length ? `<table><thead><tr>
+      <th>时间</th><th>账号</th><th>操作</th><th>详情</th><th>IP</th></tr></thead><tbody>${
+    d.rows.map(r => `<tr>
+      <td class="dim">${ts(r.at)}</td>
+      <td style="color:#ffd24a">${esc(r.username) || '—'}</td>
+      <td style="color:#9fe6b8">${esc(r.action)}</td>
+      <td>${esc(r.detail)}</td>
+      <td class="dim">${esc(r.ip)}</td>
+    </tr>`).join('')}</tbody></table>` : '<div class="empty">暂无记录</div>';
+}
+
+const NAMES = {"slot": {"weapon": "武器", "helm": "头盔", "chest": "胸甲", "legs": "护腿", "boots": "战靴", "neck": "项链", "ring": "戒指", "trinket": "饰品", "ring_exp": "经验之戒", "ring_revive": "复活之戒", "ring_summon": "召唤之戒", "ring_cleave": "切割之戒", "ring_drop": "爆率之戒", "ring_gather": "聚合之戒"}, "mat": {"iron": "魔铁锭", "mithril": "秘银矿", "scale": "龙鳞片", "shard": "虚空碎片", "stone": "强化石", "protect": "强化保护券", "soulShard": "魂器碎片", "soulEner": "魂能", "petRein": "宠物缰绳", "skillT": "技能强化券", "breakT": "技能突破券", "bossToken": "BOSS击杀凭证", "talentStone": "天赋突破石", "sourceCrystal": "源晶"}, "ring": {"exp": "经验之戒", "revive": "复活之戒", "summon": "召唤之戒", "cleave": "切割之戒", "drop": "爆率之戒", "gather": "聚合之戒"}, "aura": {"brilliance": {"n": "卡嘉长萧", "a": "辉煌光环"}, "devotion": {"n": "风暴狮角", "a": "专注光环"}, "endurance": {"n": "古之忍耐姜歌", "a": "耐久光环"}, "unholy": {"n": "毁灭之角", "a": "邪恶光环"}, "vampiric": {"n": "天灾骨钟", "a": "吸血光环"}, "trueshot": {"n": "阿利亚之笛", "a": "强击光环"}, "thorns": {"n": "荆棘之种", "a": "荆棘光环"}}, "mount": {"spectralhorse": "幽灵战马", "spectralwolf": "幽灵狼", "pvpram": "联盟军马", "raven": "渡鸦坐骑", "darkphoenix": "暗影凤凰", "scorpion": "部落蝎王", "dragon": "多彩巨龙", "lion": "狮鹫之王", "serpent": "熊猫人翔龙"}, "pet": {"wolf": "月影灵狼", "slime": "磐岩玄龟", "waterslime": "碧水灵鹿", "lava": "炎羽凤", "frost": "霜语狐", "fungus": "青木麒麟", "voiddragon": "虚空麒麟", "shade": "影豹", "dragonling": "幼龙", "stoneslime": "岩石史莱姆", "mushroom": "蘑菇精", "voiddragonling": "虚空幼龙", "shadowbeast": "幽影兽", "voidling": "虚空之眼"}, "talent": {"soulPoison": "灵魂之毒", "recovery": "恢复之力", "execute": "绝杀之力", "quake": "裂地之力", "revive": "复活之力"}, "soul": {"spear": "破晓枪", "armilla": "浑天仪", "blade": "死灵刀", "wood": "空桑之木", "vase": "流云瓶", "feather": "孔雀翎", "scythe": "噬魂刃"}, "quality": {"0": "普通", "1": "优秀", "2": "精良", "3": "史诗", "4": "传说", "5": "神话", "6": "圣物"}, "cls": {"warrior": "剑圣", "mage": "大法师", "archer": "月之女祭司", "assassin": "恶魔猎手"}, "race": {"human": "人类", "orc": "兽人", "undead": "亡灵", "elf": "暗夜精灵"}, "bossRing": {"bossWolf": "经验之戒", "bossKobold": "爆率之戒", "bossGrom": "切割之戒", "bossKel": "复活之戒", "bossMannoroth": "召唤之戒", "bossArchimonde": "聚合之戒"}, "boss": {"bossWolf": "基尔加丹", "bossKobold": "拉格纳罗斯", "bossGrom": "格罗姆·地狱咆哮", "bossKel": "克尔苏加德", "bossMannoroth": "玛诺洛斯", "bossArchimonde": "阿克蒙德", "lichKing": "巫妖王 · 阿尔萨斯", "bossLight": "圣光先锋 · 图拉扬", "bossVrykul": "维库之王 · 斯卡迪", "bossValkyr": "瓦格里女王 · 希格琳", "bossTitan": "泰坦守望者 · 奥尔加隆", "bossNaaru": "纳鲁之影 · 阿达尔", "bossVoid": "虚空之主 · 迪门修斯", "bossWb1": "熔火领主", "bossWb2": "深渊君主", "bossWb3": "虚空之影"}};
+
+const nm = (map, k, fb) => (NAMES[map] && NAMES[map][k]) || fb || k;
+const nmat = k => nm('mat', k);
+const slotName = k => nm('slot', k);
+const fmtN = n => Number(n || 0).toLocaleString('zh-CN');
+
+function chardata(sv) {
+  if (!sv) return null;
+  const chars = sv.chars || [];
+  const active = (typeof sv.active === 'number' && chars[sv.active]) ? chars[sv.active] : chars[0];
+  return active || null;
+}
+
+function renderUser(d) {
+  const u = d.user || {};
+  const sv = d.save;
+  const ch = chardata(sv);
+  const box = $('uqBox');
+  if (!sv) { box.innerHTML = '<div class="empty">该用户还没有云存档</div>'; return; }
+  if (!ch) { box.innerHTML = '<div class="empty">存档里没有角色数据</div>'; return; }
+
+  const eq = ch.equip || {};
+  const eqList = Object.keys(eq).filter(k => eq[k]).map(k =>
+    `<span class="chip on">${esc(slotName(k))}：${esc((eq[k].name || '').slice(0, 14))}${eq[k].plus ? ' +' + eq[k].plus : ''}</span>`).join('') || '<span class="l dim">无</span>';
+
+  // 特戒
+  const rings = Object.keys(ch.ringClaimed || {}).filter(k => ch.ringClaimed[k])
+    .map(k => `<span class="chip on">${esc(nm('bossRing', k))}</span>`).join('') || '<span class="chip">未领取</span>';
+  const ringEquipped = Object.keys(eq).filter(k => eq[k] && eq[k].ringKey)
+    .map(k => `<span class="chip on">${esc(slotName(k))}：${esc(eq[k].name || '')}</span>`).join('');
+
+  // 光环（宠物光环系统）与战斗宠物
+  const auras = (ch.pets && ch.pets.owned) || [];
+  const auraActive = ch.pets && ch.pets.active;
+  const auraChips = auras.map(k => {
+    const a = NAMES.aura[k] || {n:k, a:''};
+    return `<span class="chip${k === auraActive ? ' on' : ''}">${esc(a.n)}<span class="dim">（${esc(a.a)}）</span></span>`;
+  }).join('') || '<span class="chip">未获得</span>';
+
+  const bp = ch.bpets || ch.battlePets || {};
+  const bpOwned = Array.isArray(bp.owned) ? bp.owned : (Array.isArray(bp) ? bp : []);
+  const bpChips = bpOwned.map(k => {
+    const nmn = (NAMES.pet && NAMES.pet[k]) || (typeof k === 'string' ? k : (k.name || k.key || '?'));
+    return `<span class="chip on">${esc(nmn)}</span>`;
+  }).join('') || '<span class="chip">未获得</span>';
+
+  // 坐骑
+  const mo = ch.mounts || {};
+  const moChips = (mo.owned || []).map(k =>
+    `<span class="chip${k === mo.active ? ' on' : ''}">${esc(nm('mount', k))}</span>`).join('') || '<span class="chip">未获得</span>';
+
+  // 天赋
+  const tal = ch.talent || {};
+  const talTxt = tal.key ? `${esc(nm('talent', tal.key))} Lv.${tal.lv || 0}` : '未觉醒';
+
+  // 魂器
+  const souls = ch.souls || {};
+  const owned = ch.soulsOwned || [];
+  const soulChips = Object.keys(souls).filter(k => (souls[k] || 0) > 0).map(k =>
+    `<span class="chip on">${esc(nm('soul', k))} Lv.${souls[k]}</span>`).join('')
+    || (owned.length ? owned.map(k => `<span class="chip">${esc(nm('soul', k))}（未激活）</span>`).join('') : '<span class="chip">未获得</span>');
+
+  // 材料
+  const mats = ch.materials || {};
+  const matHtml = Object.keys(mats).filter(k => mats[k]).sort((a,b)=>mats[b]-mats[a]).map(k =>
+    `<span class="chip">${esc(nmat(k))} <b class="num">${fmtN(mats[k])}</b></span>`).join('') || '<span class="chip">无</span>';
+
+  // 登录登出时间线
+  const ev = [];
+  (d.logins || []).forEach(r => ev.push({ at: r.at, kind: r.ok ? 'in' : 'fail', ip: r.ip, ua: r.ua }));
+  (d.logouts || []).forEach(r => ev.push({ at: r.at, kind: 'out', ip: r.ip }));
+  ev.sort((a, b) => b.at - a.at);
+  const evHtml = ev.length ? `<table><thead><tr><th>时间</th><th>事件</th><th>IP</th><th>设备</th></tr></thead><tbody>${
+    ev.slice(0, 200).map(e => `<tr>
+      <td class="dim">${ts(e.at)}</td>
+      <td class="${e.kind === 'in' ? 'ok' : (e.kind === 'out' ? '' : 'no')}">${e.kind === 'in' ? '登录' : (e.kind === 'out' ? '登出' : '登录失败')}</td>
+      <td class="dim">${esc(e.ip || '')}</td>
+      <td class="dim" style="max-width:260px;overflow:hidden;text-overflow:ellipsis">${esc((e.ua || '').slice(0, 60))}</td>
+    </tr>`).join('')}</tbody></table>` : '<div class="empty">最近 30 天没有登录记录</div>';
+
+  box.innerHTML = `
+    <div class="ug">
+      <div class="ub"><div class="t">账号</div>
+        <div class="l"><span>用户名</span><b>${esc(u.name)}</b></div>
+        <div class="l"><span>注册时间</span><b>${ts(u.createdAt)}</b></div>
+        <div class="l"><span>最后登录</span><b>${ts(u.lastLogin)}</b></div>
+        <div class="l"><span>存档更新</span><b>${ts(d.saveUpdatedAt)}</b></div>
+      </div>
+      <div class="ub"><div class="t">角色</div>
+        <div class="l"><span>角色名</span><b>${esc(ch.name || ch.cname || u.name || '—')}</b></div>
+        <div class="l"><span>角色数</span><b class="num">${(sv.chars || []).length}</b></div>
+        <div class="l"><span>等级</span><b class="num">${ch.level || 0}</b></div>
+        <div class="l"><span>职业</span><b>${esc(nm('cls', ch.cls, ch.cls || '—'))}</b></div>
+        <div class="l"><span>金币</span><b class="num">${fmtN(ch.gold)}</b></div>
+      </div>
+      <div class="ub"><div class="t">天赋 / 魂器</div>
+        <div class="l"><span>天赋</span><b>${talTxt}</b></div>
+        <div class="l"><span>魂器</span><b>${Object.keys(souls).filter(k=>souls[k]>0).length} 件激活</b></div>
+      </div>
+      <div class="ub"><div class="t">坐骑</div><div class="l" style="display:block">${moChips}</div></div>
+    </div>
+
+    <div class="ub" style="margin-top:10px"><div class="t">装备（${Object.keys(eq).filter(k=>eq[k]).length} 件）</div>
+      <div class="l" style="display:block">${eqList}</div></div>
+
+    <div class="ug" style="margin-top:10px">
+      <div class="ub"><div class="t">特戒</div><div class="l" style="display:block">${rings}${ringEquipped ? '<br>' + ringEquipped : ''}</div></div>
+      <div class="ub"><div class="t">光环（灵兽）</div><div class="l" style="display:block">${auraChips}</div></div>
+      <div class="ub"><div class="t">宠物</div><div class="l" style="display:block">${bpChips}</div></div>
+      <div class="ub"><div class="t">魂器</div><div class="l" style="display:block">${soulChips}</div></div>
+    </div>
+
+    <div class="ub" style="margin-top:10px"><div class="t">材料</div><div class="l" style="display:block">${matHtml}</div></div>
+
+    <div class="ub" style="margin-top:10px"><div class="t">最近 30 天登入 / 登出（${ev.length} 条）</div>
+      ${evHtml}</div>`;
+}
+
+$('uqGo').onclick = async () => {
+  const name = $('uqName').value.trim();
+  if (!name) { $('uqBox').innerHTML = '<div class="empty">请输入用户名</div>'; return; }
+  $('uqBox').innerHTML = '<div class="empty">查询中…</div>';
+  try {
+    const d = await api('/api/admin/user?name=' + encodeURIComponent(name));
+    if (!d.ok) { $('uqBox').innerHTML = `<div class="empty">${esc(d.msg || '查询失败')}</div>`; return; }
+    renderUser(d);
+  } catch (e) { $('uqBox').innerHTML = '<div class="empty">查询失败</div>'; }
+};
+$('uqName').addEventListener('keydown', e => { if (e.key === 'Enter') $('uqGo').click(); });
+
+let editing = false;
+$('annText').addEventListener('focus', () => editing = true);
+$('annText').addEventListener('blur', () => editing = false);
+
+$('saveAnn').onclick = async () => {
+  const text = $('annText').value.trim();
+  const d = await api('/api/admin/announce', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text })
+  });
+  alert(d.ok ? '公告已保存' : (d.msg || '保存失败'));
+  loadStats(); loadAudit();
+};
+$('clearAnn').onclick = async () => {
+  $('annText').value = '';
+  await api('/api/admin/announce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: '' }) });
+  loadStats();
+};
+$('grantNow').onclick = async () => {
+  if (!confirm('给当前在线玩家各发 100 抽？')) return;
+  const d = await api('/api/admin/grant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: 100 }) });
+  alert(d.ok ? `已发放给 ${d.count} 位在线玩家` : '发放失败');
+  loadAudit();
+};
+
+(async () => {
+  try {
+    const me = await api('/api/me');
+    $('who').textContent = `管理员：${me.user.name}　·　注册于 ${ts(me.user.createdAt)}`;
+  } catch (e) {}
+  loadStats(); loadLogins(); loadAudit();
+  setInterval(loadStats, 15000);
+  setInterval(() => { loadLogins(); loadAudit(); }, 30000);
+})();
+</script>
+</body>
+</html>

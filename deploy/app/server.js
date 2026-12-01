@@ -243,6 +243,19 @@ app.post('/api/login', authLimiter, (req, res) => {
 });
 
 app.post('/api/logout', (req, res) => {
+  // 记录登出（用于后台查询「登入登出记录」）
+  try {
+    const t = req.cookies && req.cookies[COOKIE_NAME];
+    const claims = t ? jwt.verify(t, JWT_SECRET) : null;
+    const uid = claims && claims.uid;
+    if (uid) {
+      const row = db.prepare('SELECT id, username FROM users WHERE id = ?').get(uid);
+      if (row) {
+        db.prepare('INSERT INTO audit_log (user_id, username, action, detail, ip, at) VALUES (?,?,?,?,?,?)')
+          .run(row.id, row.username, 'logout', '登出', req.ip || '', Date.now());
+      }
+    }
+  } catch (e) { /* 忽略 */ }
   res.clearCookie(COOKIE_NAME, { path: '/' });
   res.json({ ok: true });
 });
@@ -435,6 +448,28 @@ app.get('/api/admin/stats', authRequired, adminRequired, (req, res) => {
 app.get('/api/admin/logins', authRequired, adminRequired, (req, res) => {
   const rows = db.prepare('SELECT * FROM login_log ORDER BY id DESC LIMIT 200').all();
   res.json({ ok: true, rows });
+});
+
+app.get('/api/admin/user', authRequired, adminRequired, (req, res) => {
+  const name = String(req.query.name || '').trim();
+  if (!name) return res.json({ ok: false, msg: '请输入用户名' });
+  const u = db.prepare('SELECT id, username, created_at, last_login FROM users WHERE username = ?').get(name)
+         || db.prepare('SELECT id, username, created_at, last_login FROM users WHERE username = ? COLLATE NOCASE').get(name);
+  if (!u) return res.json({ ok: false, msg: '没有这个用户：' + name });
+  const sv = db.prepare('SELECT payload, updated_at FROM saves WHERE user_id = ?').get(u.id);
+  let save = null, saveErr = null;
+  if (sv) { try { save = JSON.parse(sv.payload); } catch (e) { saveErr = '存档解析失败'; } }
+  const since = Date.now() - 30 * 86400000;
+  const logins = db.prepare('SELECT at, ip, ua, ok FROM login_log WHERE user_id = ? AND at > ? ORDER BY at DESC LIMIT 500').all(u.id, since);
+  const logouts = db.prepare("SELECT at, ip FROM audit_log WHERE user_id = ? AND action = 'logout' AND at > ? ORDER BY at DESC LIMIT 500").all(u.id, since);
+  const prof = db.prepare('SELECT nickname, bio FROM profiles WHERE user_id = ?').get(u.id) || {};
+  res.json({
+    ok: true,
+    user: { id: u.id, name: u.username, nickname: prof.nickname || '', bio: prof.bio || '',
+            createdAt: u.created_at, lastLogin: u.last_login },
+    saveUpdatedAt: sv ? sv.updated_at : null, save, saveErr,
+    logins, logouts, since
+  });
 });
 
 app.get('/api/admin/audit', authRequired, adminRequired, (req, res) => {

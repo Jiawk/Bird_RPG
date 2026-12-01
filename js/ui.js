@@ -3251,7 +3251,7 @@ function itemDetailHtml(id, from) {
     }
   }
   if (it.relicPct) {
-    stats += `<div class="idt-stat"><span>圣物特效</span><b class="eff">命中削 ${(it.relicPct*100).toFixed(0)}% 最大生命</b></div>`;
+    stats += `<div class="idt-stat"><span>圣物特效</span><b class="eff">命中 ${((DATA.RELIC_PROC || 0.05) * 100).toFixed(0)}% 几率削 ${(it.relicPct*100).toFixed(0)}% 最大生命</b></div>`;
   }
 
   // 是否已穿戴（按实例 id 判断，背包和面板通用）

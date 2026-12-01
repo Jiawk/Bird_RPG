@@ -82,10 +82,15 @@ function damageMonster(m, amount, type, isDot) {
   if (!isDot && p.stats.finalDmg > 0) dmg *= (1 + p.stats.finalDmg);
 
   // 圣物武器：命中额外削掉目标 5% 最大生命
-  if (!isDot && p.stats.relicPct > 0 && m.hpMax > 0) {
-    // 世界BOSS 用参考血量，避免 5% 削血被超高血条放大
+  if (!isDot && p.stats.relicPct > 0 && m.hpMax > 0
+      && Math.random() < (DATA.RELIC_PROC || 0.05)) {
+    // 命中后有几率触发；世界BOSS 用参考血量，避免被超高血条放大
     const _pctHp = m.pctHp || m.hpMax;
-    dmg += Math.max(1, Math.round(_pctHp * p.stats.relicPct));
+    const _cut = Math.max(1, Math.round(_pctHp * p.stats.relicPct));
+    dmg += _cut;
+    if (typeof floatText === 'function') {
+      floatText(m.x + (Math.random() * 40 - 20), m.y - m.r - 26, '削血 -' + Math.round(_pctHp * p.stats.relicPct), '#ff9a6b', 13);
+    }
   }
   // 怪物护甲减伤（世界BOSS 才有 armor 字段）
   if (!isDot && m.armor) {

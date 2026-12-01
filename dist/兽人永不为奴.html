@@ -3418,27 +3418,29 @@ DATA.AFFIXES = [
 
 /* ---------------- 武器种类（与本命职业匹配有加成） ---------------- */
 /* 圣物武器：200k 金币兑换，20 级可用，属性优于同级别神话装备 */
+/* 圣物武器削血：命中后有 RELIC_PROC 几率削掉目标 5% 最大生命 */
+DATA.RELIC_PROC = 0.05;
 DATA.RELIC_WEAPONS = [
   { key:'relic_sword', cls:'warrior', wtype:'sword',
     name:'圣物·灰烬使者', color:'#ffe9a8', price:500000, reqLv:20,
     stats:{ atk:760, str:120, critDmg:0.60, crit:0.10, skillDmg:0.05, hit:0.12 },
     relicPct:0.05,
-    desc:'命中即削掉目标 5% 最大生命；技能增伤 5%' },
+    desc:'命中后有 5% 几率削掉目标 5% 最大生命；技能增伤 5%' },
   { key:'relic_staff', cls:'mage', wtype:'staff',
     name:'圣物·艾露尼斯', color:'#ffe9a8', price:500000, reqLv:20,
     stats:{ spell:760, int:120, critDmg:0.60, crit:0.10, skillDmg:0.05, hit:0.12 },
     relicPct:0.05,
-    desc:'命中即削掉目标 5% 最大生命；技能增伤 5%' },
+    desc:'命中后有 5% 几率削掉目标 5% 最大生命；技能增伤 5%' },
   { key:'relic_bow', cls:'archer', wtype:'bow',
     name:'圣物·索利达尔', color:'#ffe9a8', price:500000, reqLv:20,
     stats:{ atk:760, agi:120, critDmg:0.60, crit:0.10, skillDmg:0.05, hit:0.12 },
     relicPct:0.05,
-    desc:'命中即削掉目标 5% 最大生命；技能增伤 5%' },
+    desc:'命中后有 5% 几率削掉目标 5% 最大生命；技能增伤 5%' },
   { key:'relic_dagger', cls:'assassin', wtype:'dagger',
     name:'圣物·埃辛诺斯', color:'#ffe9a8', price:500000, reqLv:20,
     stats:{ atk:760, agi:120, critDmg:0.60, crit:0.15, skillDmg:0.05, hit:0.12 },
     relicPct:0.05,
-    desc:'命中即削掉目标 5% 最大生命；技能增伤 5%' }
+    desc:'命中后有 5% 几率削掉目标 5% 最大生命；技能增伤 5%' }
 ];
 
 
@@ -8171,10 +8173,15 @@ function damageMonster(m, amount, type, isDot) {
   if (!isDot && p.stats.finalDmg > 0) dmg *= (1 + p.stats.finalDmg);
 
   // 圣物武器：命中额外削掉目标 5% 最大生命
-  if (!isDot && p.stats.relicPct > 0 && m.hpMax > 0) {
-    // 世界BOSS 用参考血量，避免 5% 削血被超高血条放大
+  if (!isDot && p.stats.relicPct > 0 && m.hpMax > 0
+      && Math.random() < (DATA.RELIC_PROC || 0.05)) {
+    // 命中后有几率触发；世界BOSS 用参考血量，避免被超高血条放大
     const _pctHp = m.pctHp || m.hpMax;
-    dmg += Math.max(1, Math.round(_pctHp * p.stats.relicPct));
+    const _cut = Math.max(1, Math.round(_pctHp * p.stats.relicPct));
+    dmg += _cut;
+    if (typeof floatText === 'function') {
+      floatText(m.x + (Math.random() * 40 - 20), m.y - m.r - 26, '削血 -' + Math.round(_pctHp * p.stats.relicPct), '#ff9a6b', 13);
+    }
   }
   // 怪物护甲减伤（世界BOSS 才有 armor 字段）
   if (!isDot && m.armor) {
@@ -14066,7 +14073,7 @@ function itemDetailHtml(id, from) {
     }
   }
   if (it.relicPct) {
-    stats += `<div class="idt-stat"><span>圣物特效</span><b class="eff">命中削 ${(it.relicPct*100).toFixed(0)}% 最大生命</b></div>`;
+    stats += `<div class="idt-stat"><span>圣物特效</span><b class="eff">命中 ${((DATA.RELIC_PROC || 0.05) * 100).toFixed(0)}% 几率削 ${(it.relicPct*100).toFixed(0)}% 最大生命</b></div>`;
   }
 
   // 是否已穿戴（按实例 id 判断，背包和面板通用）

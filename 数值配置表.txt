@@ -969,15 +969,15 @@ MNT-SRN-66AAA  MNT-SRN-79AAA  MNT-SRN-8CA2A  MNT-SRN-9FAAA  MNT-SRN-10JAAA
 二、每阶数值（DATA.soulValue）
   属性为「累计值」：Lv.N 直接取该行 N 阶的数字，不是每阶相加。
 
-  专精        1 阶    5 阶    10 阶   计算方式
+  专精        1 阶(激活) 5 阶     10 阶    说明
   ------------------------------------------------------------------------
-  攻击力         +2%     +10%    +20%    2% × 阶数
-  生命上限        +3%     +15%    +30%    3% × 阶数
-  护甲          +4%     +20%    +40%    4% × 阶数
-  攻击速度        +0.8%   +4%     +8%     0.8% × 阶数
-  暴击率         +0.4%   +2%     +4%     0.4% × 阶数
-  暴击伤害        +3%     +15%    +30%    3% × 阶数
-  吸血          +0.4%   +2%     +4%     0.4% × 阶数
+  攻击力         +10%      +14.4%   +20%     10% × 2^(阶数-1)/9 线性
+  生命上限        +15%      +21.7%   +30%     15% → 30%
+  护甲          +20%      +28.9%   +40%     20% → 40%
+  攻击速度        +25%      +36.1%   +50%     25% → 50%
+  暴击率         +5%       +7.2%    +10%     5% → 10%
+  暴击伤害        +15%      +21.7%   +30%     15% → 30%
+  吸血          +5%       +7.2%    +10%     5% → 10%
 
 三、进阶花费（DATA.soulCost，升到该阶需要的量）
 
@@ -1027,7 +1027,7 @@ MNT-SRN-66AAA  MNT-SRN-79AAA  MNT-SRN-8CA2A  MNT-SRN-9FAAA  MNT-SRN-10JAAA
 
   【孔雀翎】
     SOL-FTH-AQKZ   SOL-FTH-4B8V   SOL-FTH-UFM9   SOL-FTH-3VDW   SOL-FTH-9VCQ
-    SOL-FTH-UMY3   SOL-FTH-BL9V   SOL-FTH-X8UJ   SOL-FTH-TLE6   SOL-FTH-E3V5
+    SOL-FTH-UMY3   SOL-FTH-BL9V   SOL-FTH-X8UJ   SOL-FTH-TLE6   
 
   【噬魂刃】
     SOL-SCY-PSVZ   SOL-SCY-HFV7   SOL-SCY-RB3K   SOL-SCY-UXZK   SOL-SCY-YKC4

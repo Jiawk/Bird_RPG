@@ -1332,10 +1332,10 @@ DATA.SOUL_BASE = {
   atk: 0.10,        // 攻击力 +10% → 满阶 +20%
   hp: 0.15,         // 生命上限 +15% → +30%
   armor: 0.20,      // 护甲 +20% → +40%
-  as: 0.04,         // 攻击速度 +4% → +8%
+  as: 0.25,         // 攻击速度 +25% → +50%
   crit: 0.05,       // 暴击率 +5% → +10%
   critDmg: 0.15,    // 暴击伤害 +15% → +30%
-  lifesteal: 0.02   // 吸血 +2% → +4%
+  lifesteal: 0.05   // 吸血 +5% → +10%
 };
 DATA.soulValue = (stat, lv) => {
   const base = DATA.SOUL_BASE[stat];

@@ -3023,3 +3023,30 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
   font-size:13px;letter-spacing:.1em;color:#1a1206;
   background:linear-gradient(180deg,#ffe9a8,#d4af37);border:1px solid #ffd24a}
 .bm-foot button:disabled{opacity:.6;cursor:not-allowed}
+
+/* 留言板：@ / 红点 / 屏蔽 */
+.bm-tip{display:flex;align-items:center;gap:10px}
+.bm-mute{margin-left:auto;font-size:10.5px;color:#8f8570;cursor:pointer;display:flex;align-items:center;gap:4px}
+.bm-mute input{accent-color:#d4af37;cursor:pointer}
+.bm-mentions{padding:6px 12px;display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid rgba(58,49,35,.5);background:rgba(30,24,12,.6)}
+.bm-mentions.hidden{display:none}
+.bm-chip{font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid #8a6d3b;
+  color:#ffd98a;background:rgba(60,44,18,.8);display:inline-flex;align-items:center;gap:5px}
+.bm-chip i{font-style:normal;cursor:pointer;color:#c9a24a;font-size:12px}
+.bm-chip i:hover{color:#ff5a4a}
+.bm-people{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid rgba(58,49,35,.5);
+  max-height:120px;overflow-y:auto;background:rgba(24,18,10,.9)}
+.bm-people.hidden{display:none}
+.bm-pick{font-size:11.5px;padding:4px 10px;border-radius:3px;cursor:pointer;
+  border:1px solid #4a3d28;background:rgba(20,16,9,.9);color:#c9bfa6}
+.bm-pick:hover{border-color:#ffd24a;color:#ffd24a}
+.bm-at{width:38px;flex:0 0 38px;padding:0;font-size:15px;font-weight:700;
+  border-radius:4px;cursor:pointer;border:1px solid #4a3d28;
+  background:rgba(30,24,14,.95);color:#ffd98a}
+.bm-at:hover{border-color:#ffd24a;box-shadow:0 0 10px rgba(255,210,74,.3)}
+#hudDock .codex-btn .fn-dot{position:absolute;top:-5px;right:-5px;min-width:16px;height:16px;
+  line-height:16px;padding:0 4px;border-radius:9px;background:#ff3b3b;color:#fff;
+  font-size:10px;font-style:normal;text-align:center;font-weight:700;
+  box-shadow:0 0 8px rgba(255,59,59,.8);z-index:3}
+#hudDock .codex-btn .fn-dot.hidden{display:none}
+#hudDock .codex-btn .fn-dot.mention{background:#ff9a2e;box-shadow:0 0 10px rgba(255,154,46,.9)}

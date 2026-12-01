@@ -96,6 +96,15 @@ CREATE TABLE IF NOT EXISTS board_msgs (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_board_time ON board_msgs(created_at);
+CREATE TABLE IF NOT EXISTS board_read (
+  user_id   INTEGER PRIMARY KEY,
+  last_read INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS board_mentions (
+  msg_id  INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  PRIMARY KEY (msg_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS board_votes (
   msg_id  INTEGER NOT NULL,
   user_id INTEGER NOT NULL,
@@ -305,11 +314,46 @@ app.post('/api/board', apiLimiter, authRequired, (req, res) => {
   if (last && now - last.created_at < 3000) return res.json({ ok: false, msg: '发得太快了，歇 3 秒' });
   const todayN = db.prepare('SELECT COUNT(*) c FROM board_msgs WHERE user_id = ? AND created_at > ?').get(req.user.uid, now - 86400000).c;
   if (todayN >= 100) return res.json({ ok: false, msg: '今天留言太多了（上限 100 条）' });
-  db.prepare('INSERT INTO board_msgs (user_id, username, text, created_at) VALUES (?,?,?,?)')
+  const info = db.prepare('INSERT INTO board_msgs (user_id, username, text, created_at) VALUES (?,?,?,?)')
     .run(req.user.uid, req.user.name, text, now);
+  const msgId = Number(info.lastInsertRowid);
+  // @ 提及：只记录确实存在且不是自己的用户
+  const mentionIds = Array.isArray(req.body && req.body.mentions) ? req.body.mentions : [];
+  mentionIds.forEach(uid => {
+    const u = Number(uid);
+    if (!u || u === req.user.uid) return;
+    const row = db.prepare('SELECT id FROM users WHERE id = ?').get(u);
+    if (!row) return;
+    db.prepare('INSERT OR IGNORE INTO board_mentions (msg_id, user_id) VALUES (?,?)').run(msgId, u);
+  });
   boardCleanup();
-  const msg = { user: req.user.name, text, at: now, mine: true, up: 0, down: 0, myUp: false, myDown: false };
+  const msg = { id: msgId, user: req.user.name, text, at: now, mine: true, up: 0, down: 0, myUp: false, myDown: false };
   res.json({ ok: true, msg });
+});
+
+/* 未读数：普通新留言（可屏蔽） + @ 我的（不可屏蔽） */
+app.get('/api/board/unread', apiLimiter, authRequired, (req, res) => {
+  const uid = req.user.uid;
+  const row = db.prepare('SELECT last_read FROM board_read WHERE user_id = ?').get(uid);
+  const lastRead = row ? row.last_read : 0;
+  const unread = db.prepare('SELECT COUNT(*) c FROM board_msgs WHERE created_at > ? AND user_id <> ?').get(lastRead, uid).c;
+  const mentions = db.prepare(`SELECT COUNT(*) c FROM board_mentions m JOIN board_msgs g ON g.id = m.msg_id
+                               WHERE m.user_id = ? AND g.created_at > ? AND g.user_id <> ?`).get(uid, lastRead, uid).c;
+  res.json({ ok: true, unread, mentions, lastRead });
+});
+
+app.post('/api/board/read', apiLimiter, authRequired, (req, res) => {
+  const at = Number((req.body && req.body.at) || Date.now());
+  db.prepare('INSERT INTO board_read (user_id, last_read) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET last_read = excluded.last_read')
+    .run(req.user.uid, at);
+  res.json({ ok: true });
+});
+
+/* 可 @ 的人：最近发过言的用户 */
+app.get('/api/board/people', apiLimiter, authRequired, (req, res) => {
+  const rows = db.prepare(`SELECT user_id id, MAX(username) name, MAX(created_at) at FROM board_msgs
+                           WHERE user_id <> ? GROUP BY user_id ORDER BY at DESC LIMIT 50`).all(req.user.uid);
+  res.json({ ok: true, people: rows });
 });
 
 app.post('/api/board/vote', apiLimiter, authRequired, (req, res) => {

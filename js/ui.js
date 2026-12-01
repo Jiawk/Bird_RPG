@@ -444,6 +444,7 @@ function updateHUD(dt) {
   if (typeof updateMountHud === 'function') updateMountHud();
   if (typeof updatePetHud === 'function') updatePetHud();
   if (typeof updateActivityDot === 'function') updateActivityDot();
+  if (typeof boardStartBadge === 'function') boardStartBadge();
   // 留言板按钮 / 弹层
   (function bindBoardOnce() {
     if (window.__boardBound) return;
@@ -454,6 +455,13 @@ function updateHUD(dt) {
     if (sendBtn) sendBtn.onclick = boardSend;
     const inp = document.getElementById('boardInput');
     if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') boardSend(); });
+    const mute = document.getElementById('boardMute');
+    if (mute) {
+      mute.checked = boardMuted();
+      mute.onchange = () => { boardSetMuted(mute.checked); boardRefreshBadge(); };
+    }
+    const atBtn = document.getElementById('boardAt');
+    if (atBtn) atBtn.onclick = boardOpenPeople;
     const mask = document.getElementById('boardModal');
     if (mask) mask.addEventListener('click', e => { if (e.target === mask) boardClose(); });
   })();
@@ -3791,6 +3799,12 @@ function codexBonusState(p, room) {
 
 /* ---------------- 玩家留言板（全局聊天） ---------------- */
 const BOARD_POLL = 8000;
+const BOARD_TICK = 25000;
+let boardMentionList = [];      // 已选 @ 的人 { id, name }
+let boardPeople = [];           // 可 @ 名单
+let boardTickTimer = null;
+function boardMuted() { try { return localStorage.getItem('board_mute') === '1'; } catch (e) { return false; } }
+function boardSetMuted(v) { try { localStorage.setItem('board_mute', v ? '1' : '0'); } catch (e) {} }
 let boardTimer = null;
 let boardMsgs = [];
 
@@ -3822,6 +3836,42 @@ function boardRender() {
     </div>`).join('');
   box.scrollTop = box.scrollHeight;
   bindBoardVotes();
+}
+
+function boardRenderMentions() {
+  const bar = document.getElementById('boardMentionBar');
+  if (!bar) return;
+  if (!boardMentionList.length) { bar.classList.add('hidden'); bar.innerHTML = ''; return; }
+  bar.classList.remove('hidden');
+  bar.innerHTML = boardMentionList.map(m =>
+    `<span class="bm-chip">@${boardEsc(m.name)}<i data-board-unmention="${m.id}">×</i></span>`).join('');
+  bar.querySelectorAll('[data-board-unmention]').forEach(el => el.onclick = () => {
+    boardMentionList = boardMentionList.filter(x => String(x.id) !== el.dataset.boardUnmention);
+    boardRenderMentions();
+  });
+}
+
+async function boardOpenPeople() {
+  const box = document.getElementById('boardPeople');
+  if (!box) return;
+  if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+  try {
+    const r = await fetch('/api/board/people', { credentials: 'same-origin' }).then(x => x.json());
+    boardPeople = (r && r.people) || [];
+  } catch (e) { boardPeople = []; }
+  if (!boardPeople.length) { toast('还没有其他人发过言'); return; }
+  box.classList.remove('hidden');
+  box.innerHTML = boardPeople.map(p =>
+    `<button class="bm-pick" data-board-pick="${p.id}" data-board-pick-name="${boardEsc(p.name)}">@${boardEsc(p.name)}</button>`).join('');
+  box.querySelectorAll('[data-board-pick]').forEach(b => b.onclick = () => {
+    const id = +b.dataset.boardPick, name = b.dataset.boardPickName;
+    if (!boardMentionList.some(x => x.id === id)) boardMentionList.push({ id, name });
+    const inp = document.getElementById('boardInput');
+    if (inp && !inp.value.includes('@' + name)) inp.value = '@' + name + ' ' + inp.value;
+    box.classList.add('hidden');
+    boardRenderMentions();
+    if (inp) inp.focus();
+  });
 }
 
 function bindBoardVotes() {
@@ -3857,6 +3907,31 @@ async function boardLoad(silent) {
   } catch (e) { if (!silent) toast('网络错误'); }
 }
 
+async function boardRefreshBadge() {
+  const dot = document.getElementById('boardDot');
+  if (!dot) return;
+  try {
+    const r = await fetch('/api/board/unread', { credentials: 'same-origin' }).then(x => x.json());
+    if (!r || !r.ok) return;
+    const mentions = r.mentions || 0;
+    const unread = r.unread || 0;
+    let show = 0, isMention = false;
+    if (mentions > 0) { show = mentions; isMention = true; }      // @ 无视屏蔽
+    else if (unread > 0 && !boardMuted()) { show = unread; }
+    if (show > 0) {
+      dot.textContent = isMention ? '@' + show : (show > 99 ? '99+' : String(show));
+      dot.classList.toggle('mention', isMention);
+      dot.classList.remove('hidden');
+    } else dot.classList.add('hidden');
+  } catch (e) { /* 离线忽略 */ }
+}
+
+function boardStartBadge() {
+  if (boardTickTimer) return;
+  boardRefreshBadge();
+  boardTickTimer = setInterval(boardRefreshBadge, BOARD_TICK);
+}
+
 function boardOpen() {
   const el = document.getElementById('boardModal');
   if (!el) return;
@@ -3864,6 +3939,12 @@ function boardOpen() {
   const dot = document.getElementById('boardDot');
   if (dot) dot.classList.add('hidden');
   boardLoad(true);
+  // 标记已读，清掉红点
+  fetch('/api/board/read', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ at: Date.now() })
+  }).then(() => boardRefreshBadge()).catch(() => {});
   if (boardTimer) clearInterval(boardTimer);
   boardTimer = setInterval(() => {
     if (!document.getElementById('boardModal').classList.contains('hidden')) boardLoad(true);
@@ -3885,10 +3966,14 @@ async function boardSend() {
     const r = await fetch('/api/board', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
+      body: JSON.stringify({ text, mentions: boardMentionList.map(m => m.id) })
     }).then(x => x.json());
     if (!r.ok) { toast(r.msg || '发送失败'); return; }
     inp.value = '';
+    boardMentionList = [];
+    boardRenderMentions();
+    const pbox = document.getElementById('boardPeople');
+    if (pbox) pbox.classList.add('hidden');
     await boardLoad(true);
   } catch (e) { toast('网络错误'); }
   finally { if (btn) btn.disabled = false; }

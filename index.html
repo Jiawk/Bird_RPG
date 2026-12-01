@@ -45,9 +45,14 @@
     <div id="boardModal" class="bm-mask hidden">
       <div class="bm-panel">
         <div class="bm-head"><span>玩家留言板</span><button class="bm-x" id="boardClose">×</button></div>
-        <div class="bm-tip">全体玩家可见 · 保留 3 个月 · 请文明发言</div>
+        <div class="bm-tip">全体玩家可见 · 保留 3 个月 · 请文明发言
+          <label class="bm-mute"><input type="checkbox" id="boardMute"> 屏蔽新留言提示</label>
+        </div>
+        <div class="bm-mentions hidden" id="boardMentionBar"></div>
         <div class="bm-list" id="boardList"><div class="bm-empty">加载中…</div></div>
+        <div class="bm-people hidden" id="boardPeople"></div>
         <div class="bm-foot">
+          <button id="boardAt" class="bm-at" title="提及某人">@</button>
           <input id="boardInput" maxlength="200" placeholder="说点什么…（最多 200 字）">
           <button id="boardSend">发送</button>
         </div>

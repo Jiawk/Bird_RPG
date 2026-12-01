@@ -1876,16 +1876,30 @@ function activityClaim(p) {
 
 
 /* ================= 世界 BOSS ================= */
-/* 规则：每天每只只能成功一次；失败可无限重试；打完第一只才能打第二只 */
+/* 规则：每只 BOSS 每天各能成功通关 1 次（最多 3 次/天）；
+   失败/超时可无限重试；永久进度决定解锁顺序（打完上一只才能打下一只） */
 function wbEnsure(p) {
   const today = todayStr();
+  const N = DATA.WORLD_BOSSES.length;
   if (!p.wboss || p.wboss.date !== today) {
     const killed = (p.wboss && p.wboss.killed) || 0;
-    p.wboss = { date: today, killed, clearedToday: false };
+    p.wboss = { date: today, killed, cleared: new Array(N).fill(false) };
   }
   if (typeof p.wboss.killed !== 'number') p.wboss.killed = 0;
-  if (typeof p.wboss.clearedToday !== 'boolean') p.wboss.clearedToday = false;
+  // 兼容旧存档（clearedToday 布尔）
+  if (!Array.isArray(p.wboss.cleared)) {
+    const arr = new Array(N).fill(false);
+    if (p.wboss.clearedToday) arr[Math.max(0, p.wboss.killed - 1)] = true;
+    p.wboss.cleared = arr;
+    delete p.wboss.clearedToday;
+  }
+  while (p.wboss.cleared.length < N) p.wboss.cleared.push(false);
   return p.wboss;
+}
+/* 第 i 只是否已解锁（永久进度） */
+function wbUnlocked(p, i) {
+  const st = wbEnsure(p);
+  return i <= st.killed && i < DATA.WORLD_BOSSES.length;
 }
 function wbNextIdx(p) {
   const st = wbEnsure(p);
@@ -1893,30 +1907,37 @@ function wbNextIdx(p) {
 }
 function wbState(p) {
   const st = wbEnsure(p);
-  const idx = wbNextIdx(p);
   const lvOk = p.level >= DATA.WB_REQLV;
+  const cleared = st.cleared.slice();
+  const unlocked = DATA.WORLD_BOSSES.map((_, i) => i <= st.killed);
+  const readyCount = DATA.WORLD_BOSSES.filter((_, i) => unlocked[i] && !cleared[i]).length;
   return {
-    killed: st.killed, clearedToday: st.clearedToday, lvOk, nextIdx: idx,
-    allDone: idx < 0,
-    canEnter: lvOk && !st.clearedToday && idx >= 0
+    killed: st.killed, cleared, unlocked, lvOk, readyCount,
+    nextIdx: wbNextIdx(p),
+    allDone: st.killed >= DATA.WORLD_BOSSES.length,
+    canEnter: lvOk && readyCount > 0
   };
 }
-function wbEnter(p) {
+/* 第 i 只现在能不能进 */
+function wbEnter(p, idx) {
   const st = wbState(p);
+  const i = Number(idx);
   if (!st.lvOk) return { ok:false, msg:`需要 Lv.${DATA.WB_REQLV} 才能挑战世界 BOSS` };
-  if (st.allDone) return { ok:false, msg:'三只世界 BOSS 已全部击杀' };
-  if (st.clearedToday) return { ok:false, msg:'今天已经击杀过了，明天 0 点再战' };
-  const def = DATA.WORLD_BOSSES[st.nextIdx];
-  return { ok:true, idx: st.nextIdx, roomId: 201 + st.nextIdx, def };
+  if (!(i >= 0 && i < DATA.WORLD_BOSSES.length)) return { ok:false, msg:'没有这只世界 BOSS' };
+  if (!st.unlocked[i]) return { ok:false, msg:'先击杀上一只才能挑战它' };
+  if (st.cleared[i]) return { ok:false, msg:`今天已经击杀过【${DATA.WORLD_BOSSES[i].name}】了` };
+  return { ok:true, idx:i, roomId: 201 + i, def: DATA.WORLD_BOSSES[i] };
 }
-/* 结算：win=true 才算通关（失败不消耗次数，可无限重试） */
+/* 结算：win=true 才发奖并标记今日已通关；失败不消耗次数 */
 function wbFinish(p, idx, win) {
   const st = wbEnsure(p);
+  const i = Number(idx);
   if (!win) return { ok:false, killed:st.killed };
-  st.clearedToday = true;
-  if (idx >= 0 && idx + 1 > st.killed) st.killed = idx + 1;
-  // 发奖
-  const R = (DATA.WB_REWARD && DATA.WB_REWARD[idx]) || {};
+  if (i >= 0 && i < DATA.WORLD_BOSSES.length) {
+    st.cleared[i] = true;
+    if (i + 1 > st.killed) st.killed = i + 1;
+  }
+  const R = (DATA.WB_REWARD && DATA.WB_REWARD[i]) || {};
   const got = [];
   for (const k in R) {
     if (k === 'gold') {

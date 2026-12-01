@@ -2065,7 +2065,9 @@ function mountHtml() {
     const tier = DATA.MOUNT_TIERS[m.tier];
     const owned = ms.owned.includes(m.key);
     const active = ms.active === m.key;
-    const afford = p.gold >= tier.price;
+    const rein = m.rein || 0;
+    const haveRein = (p.materials.petRein || 0);
+    const afford = p.gold >= tier.price && haveRein >= rein;
     html += `<div class="mm-card ${active ? 'act' : ''}" style="border-color:${tier.color}66">
       <div class="mm-icon" style="background-position:${(m.idx % 3) * 50}% ${Math.floor(m.idx / 3) * 50}%"></div>
       <div class="mm-name" style="color:${tier.color}">${m.name}<i>${tier.name}</i></div>
@@ -2076,7 +2078,7 @@ function mountHtml() {
             ? `<button class="mm-btn on" data-mount-off="1">下马</button>`
             : `<button class="mm-btn" data-mount-use="${m.key}">乘骑</button>`)
         : `<button class="mm-btn buy ${afford ? '' : 'dis'}" ${afford ? `data-mount-buy="${m.key}"` : 'disabled'}>
-             ${fmt(tier.price)} 金${afford ? '' : '（不足）'}</button>`}
+             ${fmt(tier.price)} 金 ＋ 缰绳×${rein}${afford ? '' : '（不足）'}</button>`}
     </div>`;
   });
   html += '</div>';
@@ -5333,8 +5335,12 @@ function mountSound(key) {
     const tier = DATA.MOUNT_TIERS[m.tier];
     const p = G.player, ms = mountEnsure(p);
     if (ms.owned.includes(k)) { toast('已经拥有这个坐骑'); return; }
-    if (p.gold < tier.price) { toast('金币不足'); return; }
+    const needRein = m.rein || 0;
+    const haveRein = p.materials.petRein || 0;
+    if (p.gold < tier.price) { toast(`金币不足（需 ${fmt(tier.price)}）`); return; }
+    if (haveRein < needRein) { toast(`宠物缰绳不足（需 ${needRein}，现有 ${haveRein}）`); return; }
     p.gold -= tier.price;
+    p.materials.petRein = haveRein - needRein;
     ms.owned.push(k); ms.active = k;
     recalcStats(p); saveGame();
     if (typeof Sfx !== 'undefined') Sfx.play('shopSuccess');

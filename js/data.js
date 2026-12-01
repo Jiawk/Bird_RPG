@@ -864,9 +864,9 @@ DATA.MON_ATK_RANGE_MUL = 3;
 /* ---------------- 坐骑系统 ---------------- */
 /* 只加移动速度，无战斗加成 */
 DATA.MOUNT_TIERS = {
-  normal:{key:'normal', name:'普通', color:'#4a9eff', price:500000},
-  rare:  {key:'rare',   name:'稀有', color:'#b45cff', price:1000000},
-  epic:  {key:'epic',   name:'史诗', color:'#ff9a2c', price:2000000}
+  normal:{key:'normal', name:'普通', color:'#4a9eff', price:5000000},
+  rare:  {key:'rare',   name:'稀有', color:'#b45cff', price:10000000},
+  epic:  {key:'epic',   name:'史诗', color:'#ff9a2c', price:20000000}
 };
 
 DATA.MOUNTS = [
@@ -880,6 +880,8 @@ DATA.MOUNTS = [
   {key:'lion',          name:'狮鹫之王', tier:'epic',   spd:0.70, idx:7, desc:'风中的王者'},
   {key:'serpent',       name:'熊猫人翔龙',tier:'epic',  spd:0.80, idx:8, desc:'云端翔龙，御风而行'}
 ];
+/* 购买坐骑需要的宠物缰绳：按稀有度递进，10 → 50 */
+DATA.MOUNTS.forEach(m => { m.rein = 10 + m.idx * 5; });
 
 /* ---------------- 宠物 / 光环系统 ---------------- */
 /* 同名光环不叠加；光环范围 90 码 */

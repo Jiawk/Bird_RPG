@@ -466,7 +466,17 @@ function updateHUD(dt) {
     const sendBtn = document.getElementById('boardSend');
     if (sendBtn) sendBtn.onclick = boardSend;
     const inp = document.getElementById('boardInput');
-    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') boardSend(); });
+    const minus = document.getElementById('gpMinus');
+  const plus = document.getElementById('gpPlus');
+  const bump = d => {
+    const v = (parseInt(inp.value, 10) || 0) + d;
+    const mn = parseInt(inp.min, 10) || 1;
+    const mx = inp.max ? parseInt(inp.max, 10) : Infinity;
+    inp.value = String(Math.min(mx, Math.max(mn, v)));
+  };
+  if (minus) minus.onclick = () => bump(-1);
+  if (plus) plus.onclick = () => bump(1);
+  if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') boardSend(); });
     const mute = document.getElementById('boardMute');
     if (mute) {
       mute.checked = boardMuted();
@@ -995,13 +1005,18 @@ function handleCommand(act) {
     case 'salvageMythic': {
       const list = mythicSalvageList(G.player);
       if (!list.length) { toast('背包里没有可分解的低战力红装'); break; }
-      if (!confirm(`确定分解 ${list.length} 件低战力红装吗？\n每件返还 龙鳞片×1 + 虚空碎片×2`)) break;
-      const r = salvageMythic(G.player);
-      if (typeof Sfx !== 'undefined') Sfx.play('loot');
-      toast(`分解红装 ${r.n} 件：龙鳞片 +${r.scale}、虚空碎片 +${r.shard}`);
-      logMsg(`♻ 一键分解红装 ${r.n} 件`, 'loot');
-      saveGame();
-      handleCommand('bag');
+      gameConfirm({
+        title: '一键分解红装',
+        sub: `确定分解 ${list.length} 件低战力红装吗？\n每件返还 龙鳞片×1 + 虚空碎片×2`,
+        onOk: () => {
+          const r = salvageMythic(G.player);
+          if (typeof Sfx !== 'undefined') Sfx.play('loot');
+          toast(`分解红装 ${r.n} 件：龙鳞片 +${r.scale}、虚空碎片 +${r.shard}`);
+          logMsg(`♻ 一键分解红装 ${r.n} 件`, 'loot');
+          saveGame();
+          handleCommand('bag');
+        }
+      });
       break;
     }
     case 'sellWorse': {
@@ -1652,6 +1667,11 @@ function talentTreeHtml() {
       ${cost
         ? `<div class="tb-cost">突破石 ${cost.stone}　源晶 ${cost.crystal}<br>金币 ${fmt(cost.gold)}</div>`
         : `<div class="tb-cost">觉醒节点（随机获得一种天赋）</div>`}
+      ${(t.key && DATA.TALENTS[t.key]) ? `<div class="tb-cmp">
+        <span class="tb-before">Lv.${Math.max(0, Math.min(lv - 1, t.lv))}　${talentEffectText(t.key, Math.max(1, Math.min(lv - 1, t.lv)))}</span>
+        <span class="tb-arrow">→</span>
+        <span class="tb-after">Lv.${lv}　${talentEffectText(t.key, lv)}</span>
+      </div>` : ''}
       ${isNext ? `<button class="tb-btn ${next.ok ? '' : 'off'}" data-talent-break="1">
         ${next.ok ? '突 破' : (lvOk ? '材料不足' : '等级不足')}</button>` : ''}
     </div>`;
@@ -1690,13 +1710,14 @@ function bindTalentControls(body) {
     const p = G.player, t = talentEnsure(p);
     const cur = DATA.TALENTS[t.key] || {};
     const Q = DATA.TALENT_EXCHANGE;
-    const ok = confirm(
-      `确定把【${cur.name} Lv.${t.lv}】兑换为【裂地之力 Lv.1】吗？\n\n` +
-      `· 原天赋立即失效，等级不带入\n` +
-      `· 已投入的突破材料不返还\n` +
-      `· 兑换后无法再换回原天赋\n\n` +
-      `消耗：金币 ${Q.gold.toLocaleString()} + 源晶 ${Q.crystal}`);
-    if (!ok) return;
+    gameConfirm({
+      title: '天赋兑换确认',
+      sub: `确定把【${cur.name} Lv.${t.lv}】兑换为【裂地之力 Lv.1】吗？\n\n`
+        + `· 原天赋立即失效，等级不带入\n`
+        + `· 已投入的突破材料不返还\n`
+        + `· 兑换后无法再换回原天赋\n\n`
+        + `消耗：金币 ${Q.gold.toLocaleString()} + 源晶 ${Q.crystal}`,
+      onOk: () => {
     const r = talentExchangeQuake(p);
     if (!r.ok) { toast(r.msg); return; }
     if (typeof Sfx !== 'undefined') Sfx.play('success');
@@ -1705,6 +1726,8 @@ function bindTalentControls(body) {
     logMsg(`✦ 天赋兑换：${cur.name} → 裂地之力（不可逆）`, 'level');
     saveGame();
     openModal('talent', '天赋', talentHtml());
+      }
+    });
   });
   body.querySelectorAll('[data-talent-break]').forEach(b => b.onclick = () => {
     if (talentBreak(G.player)) {
@@ -3078,14 +3101,39 @@ function gamePrompt(opt) {
   inp.value = opt.value != null ? String(opt.value) : '';
   inp.min = opt.min != null ? String(opt.min) : '1';
   inp.max = opt.max != null ? String(opt.max) : '';
+  const _row = document.querySelector('.gp-row');
+  if (_row) _row.style.display = 'flex';
   box.classList.remove('hidden');
   gpCb = opt.onOk || null;
+  gcCb = null;
   setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+let gcCb = null;
+function gameConfirm(opt) {
+  const box = document.getElementById('gmPrompt');
+  if (!box) return;
+  document.getElementById('gpTitle').textContent = opt.title || '确认';
+  document.getElementById('gpSub').innerHTML = String(opt.sub || '').replace(/\n/g, '<br>');
+  const inp = document.getElementById('gpInput');
+  const row = document.querySelector('.gp-row');
+  if (row) row.style.display = 'none';
+  box.classList.remove('hidden');
+  gcCb = opt.onOk || null;
+}
+function gameAlert(msg, title) {
+  const box = document.getElementById('gmPrompt');
+  if (!box) { return; }
+  document.getElementById('gpTitle').textContent = title || '提示';
+  document.getElementById('gpSub').innerHTML = String(msg || '').replace(/\n/g, '<br>');
+  const row = document.querySelector('.gp-row');
+  if (row) row.style.display = 'none';
+  box.classList.remove('hidden');
+  gcCb = null;
 }
 function gamePromptClose() {
   const box = document.getElementById('gmPrompt');
   if (box) box.classList.add('hidden');
-  gpCb = null;
+  gpCb = null; gcCb = null;
 }
 (function bindGamePrompt() {
   if (window.__gpBound) return;
@@ -3096,9 +3144,11 @@ function gamePromptClose() {
   const inp = document.getElementById('gpInput');
   if (ok) ok.onclick = () => {
     const v = parseInt(inp.value, 10);
-    const cb = gpCb;
+    const cb = gcCb || gpCb;
+    const row = document.querySelector('.gp-row');
+    const wasInput = row && row.style.display !== 'none';
     gamePromptClose();
-    if (cb && !isNaN(v)) cb(v);
+    if (cb) { gcCb = null; cb(wasInput ? v : undefined); }
   };
   if (no) no.onclick = gamePromptClose;
   if (mask) mask.onclick = e => { if (e.target === mask) gamePromptClose(); };

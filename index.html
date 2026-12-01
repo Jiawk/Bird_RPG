@@ -50,7 +50,11 @@
       <div class="gp-box">
         <div class="gp-title" id="gpTitle">请输入</div>
         <div class="gp-sub" id="gpSub"></div>
-        <input id="gpInput" type="number" min="1" step="1" inputmode="numeric">
+        <div class="gp-row">
+          <button id="gpMinus" class="gp-step">− 1</button>
+          <input id="gpInput" type="number" min="1" step="1" inputmode="numeric">
+          <button id="gpPlus" class="gp-step">＋ 1</button>
+        </div>
         <div class="gp-acts">
           <button id="gpCancel" class="gp-cancel">取消</button>
           <button id="gpOk" class="gp-ok">确定</button>

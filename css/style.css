@@ -2893,3 +2893,26 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .lo-close{width:100%;padding:9px;border-radius:3px;cursor:pointer;font-family:var(--serif);
   font-size:15px;letter-spacing:.14em;color:#1a1206;
   background:linear-gradient(180deg,#ffe9a8,#d4af37);border:1px solid #ffd24a}
+
+/* ============ 天赋：裂地之力兑换 ============ */
+.tal-quake{margin-top:12px;padding:12px;border-radius:6px;border:1px dashed #a8703a;
+  background:linear-gradient(180deg,rgba(46,30,12,.85),rgba(14,10,5,.95))}
+.tal-quake.on{border-style:solid;border-color:#ffb347;
+  box-shadow:0 0 16px rgba(255,179,71,.25);background:linear-gradient(180deg,rgba(64,42,14,.92),rgba(18,12,6,1))}
+.tq-head{display:flex;gap:10px;align-items:flex-start}
+.tq-main{flex:1;min-width:0}
+.tq-main .tal-name{font-family:var(--serif);font-size:15px}
+.tq-main .tal-name small{font-size:10px;margin-left:6px;padding:0 5px;border-radius:2px;
+  border:1px solid #8a6d3b;color:#c9a24a}
+.tq-main .tal-name small.tq-on{border-color:#5fdc4a;color:#8fd48a}
+.tq-cost{margin-top:8px;font-size:11.5px;color:#8f8570}
+.tq-cost b{color:#ffd98a}
+.tq-warn{margin-top:8px;padding:8px 10px;border-radius:4px;font-size:11px;line-height:1.7;
+  color:#ffb0a0;background:rgba(80,20,16,.45);border-left:2px solid #c0392b}
+.tq-warn b{color:#ff8a7a}
+.tq-note{margin-top:8px;font-size:11.5px;color:#8f8570}
+.tq-note b{color:#ffd98a}
+.tq-btn{width:100%;margin-top:10px;padding:9px;border-radius:3px;cursor:pointer;
+  font-family:var(--serif);font-size:14px;letter-spacing:.12em;color:#1a1206;
+  background:linear-gradient(180deg,#ffd08a,#d98c2b);border:1px solid #ffb347}
+.tq-btn.off{background:linear-gradient(180deg,#3a3428,#1a160f);color:#8f8570;border-color:#4a3d28;cursor:not-allowed}

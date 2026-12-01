@@ -22,8 +22,8 @@ const RING_IDX = {
 };
 const MAT_IDX = { iron:27, mithril:28, scale:29, shard:30, stone:31, protect:32, skillT:33, breakT:34, bossToken:35,
   talentStone:37, sourceCrystal:38, petRein:44, soulEner:45, soulShard:46 };
-const TALENT_IDX = { soulPoison:39, recovery:40, execute:41, revive:42 };
-const EQUIP_COUNT = 48;
+const TALENT_IDX = { soulPoison:39, recovery:40, execute:41, revive:42, quake:48 };
+const EQUIP_COUNT = 49;
 const BOOK_IDX = 36;
 const POTION_IDX  = { hp:18, mp:19 };
 
@@ -1510,7 +1510,40 @@ function talentDescHtml() {
         <div class="tal-val">${on ? '当前：' + talentEffectText(k, t.lv) : '初始：' + talentEffectText(k, 1)}</div>
       </div></div>`;
   });
-  html += `</div><div class="tal-warn">天赋只能觉醒一次，且不可更改。</div>`;
+  html += `</div>`;
+  // ---- 裂地之力（近战专属兑换）----
+  const isMelee = (p.cls === 'warrior' || p.cls === 'assassin');
+  const qd = DATA.TALENTS.quake;
+  const Q = DATA.TALENT_EXCHANGE;
+  const isQuake = t.key === 'quake';
+  const canQ = isMelee && !isQuake && !t.locked
+    && (p.gold || 0) >= Q.gold && (p.materials.sourceCrystal || 0) >= Q.crystal;
+  html += `<div class="tal-quake${isQuake ? ' on' : ''}">
+    <div class="tq-head">
+      <div class="tal-ic">${talentIconHtml('quake', 40)}</div>
+      <div class="tq-main">
+        <div class="tal-name" style="color:${qd.color}">${qd.name}
+          <small>近战专属</small>${isQuake ? '<small class="tq-on">已拥有</small>' : ''}</div>
+        <div class="tal-desc">${qd.desc}</div>
+        <div class="tal-val">${isQuake ? '当前：' + talentEffectText('quake', t.lv)
+          : '初始：' + talentEffectText('quake', 1)}</div>
+      </div>
+    </div>`;
+  if (!isQuake) {
+    if (!isMelee) {
+      html += `<div class="tq-note">只有 <b>剑圣</b> / <b>恶魔猎手</b> 可以兑换。</div>`;
+    } else if (t.locked) {
+      html += `<div class="tq-note">天赋已锁定，无法再次兑换。</div>`;
+    } else {
+      html += `<div class="tq-cost">兑换消耗：金币 <b>${fmt(Q.gold)}</b> ＋ 源晶 <b>${Q.crystal}</b>
+        （持有 ${fmt(p.gold || 0)} ／ ${p.materials.sourceCrystal || 0}）</div>
+        <div class="tq-warn">⚠ 兑换后：当前天赋【${d.name}】立即失效，等级 Lv.${t.lv} 不带入，
+          已投入的升级材料<b>不返还</b>，且<b>无法换回</b>原天赋。请慎重。</div>
+        <button class="tq-btn${canQ ? '' : ' off'}" data-talent-quake="1" ${canQ ? '' : 'disabled'}>
+          兑换为「裂地之力」</button>`;
+    }
+  }
+  html += `</div><div class="tal-warn">天赋只能觉醒一次；裂地之力只能兑换，不可逆。</div>`;
   return html;
 }
 
@@ -1527,6 +1560,8 @@ function talentEffectText(key, lv) {
     return `${pct(def.base.exec + (n - 1) * def.per.exec)} 概率一击必杀`;
   if (key === 'revive')
     return `${pct(def.base.revive + (n - 1) * def.per.revive)} 概率原地复活（CD 60s）`;
+  if (key === 'quake')
+    return `普攻溅射 ${pct(def.base.splash + (n - 1) * def.per.splash)} 伤害，范围 ${def.base.radius + (n - 1) * def.per.radius}`;
   return '';
 }
 
@@ -1601,6 +1636,26 @@ function bindTalentControls(body) {
     openModal('talent', '天赋', talentHtml());
   });
   body.querySelectorAll('[data-talent-awake]').forEach(b => b.onclick = () => startTalentAwaken(b));
+  body.querySelectorAll('[data-talent-quake]').forEach(b => b.onclick = () => {
+    const p = G.player, t = talentEnsure(p);
+    const cur = DATA.TALENTS[t.key] || {};
+    const Q = DATA.TALENT_EXCHANGE;
+    const ok = confirm(
+      `确定把【${cur.name} Lv.${t.lv}】兑换为【裂地之力 Lv.1】吗？\n\n` +
+      `· 原天赋立即失效，等级不带入\n` +
+      `· 已投入的突破材料不返还\n` +
+      `· 兑换后无法再换回原天赋\n\n` +
+      `消耗：金币 ${Q.gold.toLocaleString()} + 源晶 ${Q.crystal}`);
+    if (!ok) return;
+    const r = talentExchangeQuake(p);
+    if (!r.ok) { toast(r.msg); return; }
+    if (typeof Sfx !== 'undefined') Sfx.play('success');
+    bigAnnounce('✦ 天赋兑换 · 裂地之力', '#ffb347');
+    toast('兑换成功：裂地之力 Lv.1');
+    logMsg(`✦ 天赋兑换：${cur.name} → 裂地之力（不可逆）`, 'level');
+    saveGame();
+    openModal('talent', '天赋', talentHtml());
+  });
   body.querySelectorAll('[data-talent-break]').forEach(b => b.onclick = () => {
     if (talentBreak(G.player)) {
       const tier = talentTier(G.player);

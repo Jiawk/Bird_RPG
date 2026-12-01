@@ -1228,6 +1228,13 @@ DATA.TALENTS = {
     per:{ exec:0.005 },
     base:{ exec:0.005 }
   },
+  quake: {
+    key:'quake', name:'裂地之力', color:'#ffb347',
+    desc:'近战普攻命中后，向目标周围裂开冲击波，对附近其他敌人造成溅射伤害。仅限近战职业。',
+    base:{ splash:0.30, radius:100 },
+    per:{ splash:0.05, radius:5 },
+    meleeOnly:true, exchangeOnly:true
+  },
   revive: {
     key:'revive', name:'复活之力', color:'#c06bff',
     desc:'被击杀后有概率原地满血复活（冷却 60 秒）。',
@@ -1236,6 +1243,9 @@ DATA.TALENTS = {
   }
 };
 DATA.TALENT_ORDER = ['soulPoison', 'recovery', 'execute', 'revive'];
+
+/* 第 5 个天赋「裂地之力」：不参与觉醒，只能由近战职业兑换获得（不可逆） */
+DATA.TALENT_EXCHANGE = { gold: 5000000, crystal: 10 };
 
 /* 突破消耗：等级越高越贵（stone 突破石 / crystal 源晶 / gold 金币） */
 DATA.talentCost = (toLv) => {

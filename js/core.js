@@ -266,6 +266,8 @@ function recalcStats(p) {
     goldBonus: (bonus.goldBonus || 0) + RFX.goldBonus,
     expBonus: (race.expBonus || 0) + RFX.expBonus + (RSET.expBonus || 0),
     cleave: RFX.cleave,
+    splashPct: (typeof talentEffect === 'function' ? (talentEffect(p).splash || 0) : 0),
+    splashR: (typeof talentEffect === 'function' ? (talentEffect(p).splashR || 0) : 0),
     dropBonus: RFX.dropBonus + (RSET.dropBonus || 0),
     revive: RFX.revive,
     summonRing: RFX.summon,
@@ -1507,11 +1509,15 @@ function talentTier(p) {
 /* 天赋数值（随等级线性成长） */
 function talentEffect(p) {
   const t = talentEnsure(p);
-  const out = { poison:0, poisonDur:0, regen:0, exec:0, revive:0, revCd:60 };
+  const out = { poison:0, poisonDur:0, regen:0, exec:0, revive:0, revCd:60, splash:0, splashR:0 };
   if (!t || !t.key || t.lv < 1) return out;
   const def = DATA.TALENTS[t.key];
   if (!def) return out;
   const lv = t.lv;
+  if (def.base.splash) {
+    out.splash = def.base.splash + (lv - 1) * def.per.splash;
+    out.splashR = def.base.radius + (lv - 1) * def.per.radius;
+  }
   if (def.base.poison) {
     out.poison = def.base.poison + (lv - 1) * def.per.poison;
     out.poisonDur = def.base.dur + (lv - 1) * def.per.dur;
@@ -1533,6 +1539,28 @@ function talentAwaken(p) {
   const key = DATA.TALENT_ORDER[Math.floor(Math.random() * DATA.TALENT_ORDER.length)];
   t.key = key; t.lv = 1;
   return key;
+}
+
+/* 把当前天赋兑换成「裂地之力」（近战专属、不可逆、不返还材料） */
+function talentExchangeQuake(p) {
+  const t = talentEnsure(p);
+  if (!t.key) return { ok:false, msg:'还没有觉醒天赋' };
+  if (t.key === 'quake') return { ok:false, msg:'当前已经是裂地之力' };
+  if (!(p.cls === 'warrior' || p.cls === 'assassin')) return { ok:false, msg:'仅限近战职业（剑圣 / 恶魔猎手）' };
+  if (t.locked) return { ok:false, msg:'天赋已锁定，无法再次兑换' };
+  const cost = DATA.TALENT_EXCHANGE;
+  if ((p.gold || 0) < cost.gold) return { ok:false, msg:`金币不足（需 ${cost.gold.toLocaleString()}）` };
+  if ((p.materials.sourceCrystal || 0) < cost.crystal) return { ok:false, msg:`源晶不足（需 ${cost.crystal}）` };
+  p.gold -= cost.gold;
+  p.materials.sourceCrystal -= cost.crystal;
+  if (typeof ensureGold === 'function') ensureGold(p);
+  const oldKey = t.key, oldLv = t.lv || 0;
+  t.key = 'quake';
+  t.lv = 1;
+  t.locked = true;
+  t.exchangedFrom = oldKey;
+  recalcStats(p);
+  return { ok:true, oldKey, oldLv };
 }
 
 /* 下一次突破的门槛与消耗 */

@@ -274,7 +274,23 @@ function playerAttack() {
         oy: 22
       });
     }
-    damageMonster(target, p.stats.power * (1 + ((typeof hltDyn === 'function') ? hltDyn(p).atkPct : 0)), 'melee');
+    const _mainDmg = p.stats.power * (1 + ((typeof hltDyn === 'function') ? hltDyn(p).atkPct : 0));
+    damageMonster(target, _mainDmg, 'melee');
+    // 天赋「裂地之力」：普攻溅射（仅近战）
+    if (p.stats.splashPct > 0) {
+      const _R = p.stats.splashR || 100;
+      const _sp = _mainDmg * p.stats.splashPct;
+      let _hit = 0;
+      for (const m2 of w.monsters) {
+        if (!m2.alive || m2 === target) continue;
+        if (Math.hypot(m2.x - target.x, m2.y - target.y) > _R + m2.r) continue;
+        damageMonster(m2, _sp, 'melee');
+        _hit++;
+      }
+      if (_hit) {
+        spawnVfx(target.x, target.y, '#ffb347', _R * 0.9, 'aoe', 0.35);
+      }
+    }
     // 天赋：灵魂之毒（普攻触发，按怪物总血量百分比）
     if (typeof talentEffect === 'function') {
       const _te2 = talentEffect(p);

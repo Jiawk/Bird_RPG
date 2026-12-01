@@ -3091,6 +3091,23 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
   gap:3px!important;align-items:flex-end}
 #hudDock #dockActions .dock-row{display:flex!important;flex-direction:row!important;gap:3px}
 
+/* 游戏内输入弹窗 */
+.gp-mask{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.62);
+  display:flex;align-items:center;justify-content:center;padding:18px}
+.gp-mask.hidden{display:none}
+.gp-box{width:min(360px,92vw);border-radius:6px;padding:16px 18px;
+  border:1px solid #8a6d3b;background:linear-gradient(180deg,rgba(34,28,16,.99),rgba(12,9,5,1));
+  box-shadow:0 18px 50px rgba(0,0,0,.75)}
+.gp-title{font-family:var(--serif);font-size:15px;color:#ffe9a8;letter-spacing:.1em}
+.gp-sub{font-size:11.5px;color:#8f8570;margin:6px 0 10px}
+.gp-box input{width:100%;padding:9px 11px;border-radius:4px;font-size:15px;text-align:center;
+  background:#0d0a06;color:#ffe9a8;border:1px solid #4a3d28;outline:none;font-family:inherit}
+.gp-box input:focus{border-color:#d4af37}
+.gp-acts{display:flex;gap:8px;margin-top:12px}
+.gp-acts button{flex:1;padding:9px;border-radius:4px;cursor:pointer;font-family:var(--serif);font-size:13px}
+.gp-cancel{border:1px solid #4a3d28;background:rgba(24,20,12,.95);color:#c9bfa6}
+.gp-ok{border:1px solid #ffd24a;background:linear-gradient(180deg,#ffe9a8,#d4af37);color:#1a1206;font-weight:600}
+
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
 </head>
@@ -3128,6 +3145,19 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
           <button class="codex-btn board-btn" data-act="board">留言板<i class="fn-dot hidden" id="boardDot">!</i></button>
           <button class="codex-btn act-btn" data-act="activity">日常活跃<i class="fn-dot hidden" id="activityDot">!</i></button>
           <button class="codex-btn soul-btn" data-act="soul">魂器</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 通用输入弹窗（替代浏览器 prompt） -->
+    <div id="gmPrompt" class="gp-mask hidden">
+      <div class="gp-box">
+        <div class="gp-title" id="gpTitle">请输入</div>
+        <div class="gp-sub" id="gpSub"></div>
+        <input id="gpInput" type="number" min="1" step="1" inputmode="numeric">
+        <div class="gp-acts">
+          <button id="gpCancel" class="gp-cancel">取消</button>
+          <button id="gpOk" class="gp-ok">确定</button>
         </div>
       </div>
     </div>
@@ -14310,6 +14340,48 @@ function noticeLoad() {
 }
 
 
+
+/* ---------------- 游戏内输入弹窗（替代 prompt） ---------------- */
+let gpCb = null;
+function gamePrompt(opt) {
+  const box = document.getElementById('gmPrompt');
+  if (!box) return;
+  document.getElementById('gpTitle').textContent = opt.title || '请输入';
+  document.getElementById('gpSub').textContent = opt.sub || '';
+  const inp = document.getElementById('gpInput');
+  inp.value = opt.value != null ? String(opt.value) : '';
+  inp.min = opt.min != null ? String(opt.min) : '1';
+  inp.max = opt.max != null ? String(opt.max) : '';
+  box.classList.remove('hidden');
+  gpCb = opt.onOk || null;
+  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+function gamePromptClose() {
+  const box = document.getElementById('gmPrompt');
+  if (box) box.classList.add('hidden');
+  gpCb = null;
+}
+(function bindGamePrompt() {
+  if (window.__gpBound) return;
+  window.__gpBound = true;
+  const ok = document.getElementById('gpOk');
+  const no = document.getElementById('gpCancel');
+  const mask = document.getElementById('gmPrompt');
+  const inp = document.getElementById('gpInput');
+  if (ok) ok.onclick = () => {
+    const v = parseInt(inp.value, 10);
+    const cb = gpCb;
+    gamePromptClose();
+    if (cb && !isNaN(v)) cb(v);
+  };
+  if (no) no.onclick = gamePromptClose;
+  if (mask) mask.onclick = e => { if (e.target === mask) gamePromptClose(); };
+  if (inp) inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') ok.click();
+    if (e.key === 'Escape') gamePromptClose();
+  });
+})();
+
 /* ---------------- 奖励图标（材料/金币统一展示） ---------------- */
 function rwIcon(key, size) {
   const sz = size || 20;
@@ -16990,14 +17062,20 @@ function mountSound(key) {
     const p = G.player;
     const n = p.materials.soulShard || 0;
     if (n <= 0) { toast('没有魂器碎片'); return; }
-    const ask = prompt(`持有 ${n} 个魂器碎片，要兑换多少个魂能？（1:1）`, String(n));
-    const k = Math.min(n, Math.max(1, parseInt(ask, 10) || 0));
-    if (!k) return;
-    p.materials.soulShard = n - k;
-    p.materials.soulEner = (p.materials.soulEner || 0) + k;
-    saveGame(); toast(`已兑换：碎片 -${k}　魂能 +${k}`);
-    logMsg(`🔁 魂器碎片 → 魂能 ×${k}`, 'loot');
-    openModal('smith', '铁匠 · 范在英', smithHtml());
+    gamePrompt({
+      title: '魂器碎片 → 魂能（1:1）',
+      sub: `持有 ${n} 个碎片，输入要兑换的数量`,
+      value: n, min: 1, max: n,
+      onOk: (v) => {
+        const k = Math.min(n, Math.max(1, v | 0));
+        if (!k || v <= 0) return;
+        p.materials.soulShard = n - k;
+        p.materials.soulEner = (p.materials.soulEner || 0) + k;
+        saveGame(); toast(`已兑换：碎片 -${k}　魂能 +${k}`);
+        logMsg(`🔁 魂器碎片 → 魂能 ×${k}`, 'loot');
+        openModal('smith', '铁匠 · 范在英', smithHtml());
+      }
+    });
   });
   body.querySelectorAll('[data-statue]').forEach(b => b.onclick = () => {
     const k = b.dataset.statue;

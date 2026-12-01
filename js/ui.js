@@ -3066,6 +3066,48 @@ function noticeLoad() {
 }
 
 
+
+/* ---------------- 游戏内输入弹窗（替代 prompt） ---------------- */
+let gpCb = null;
+function gamePrompt(opt) {
+  const box = document.getElementById('gmPrompt');
+  if (!box) return;
+  document.getElementById('gpTitle').textContent = opt.title || '请输入';
+  document.getElementById('gpSub').textContent = opt.sub || '';
+  const inp = document.getElementById('gpInput');
+  inp.value = opt.value != null ? String(opt.value) : '';
+  inp.min = opt.min != null ? String(opt.min) : '1';
+  inp.max = opt.max != null ? String(opt.max) : '';
+  box.classList.remove('hidden');
+  gpCb = opt.onOk || null;
+  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+function gamePromptClose() {
+  const box = document.getElementById('gmPrompt');
+  if (box) box.classList.add('hidden');
+  gpCb = null;
+}
+(function bindGamePrompt() {
+  if (window.__gpBound) return;
+  window.__gpBound = true;
+  const ok = document.getElementById('gpOk');
+  const no = document.getElementById('gpCancel');
+  const mask = document.getElementById('gmPrompt');
+  const inp = document.getElementById('gpInput');
+  if (ok) ok.onclick = () => {
+    const v = parseInt(inp.value, 10);
+    const cb = gpCb;
+    gamePromptClose();
+    if (cb && !isNaN(v)) cb(v);
+  };
+  if (no) no.onclick = gamePromptClose;
+  if (mask) mask.onclick = e => { if (e.target === mask) gamePromptClose(); };
+  if (inp) inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') ok.click();
+    if (e.key === 'Escape') gamePromptClose();
+  });
+})();
+
 /* ---------------- 奖励图标（材料/金币统一展示） ---------------- */
 function rwIcon(key, size) {
   const sz = size || 20;
@@ -5746,14 +5788,20 @@ function mountSound(key) {
     const p = G.player;
     const n = p.materials.soulShard || 0;
     if (n <= 0) { toast('没有魂器碎片'); return; }
-    const ask = prompt(`持有 ${n} 个魂器碎片，要兑换多少个魂能？（1:1）`, String(n));
-    const k = Math.min(n, Math.max(1, parseInt(ask, 10) || 0));
-    if (!k) return;
-    p.materials.soulShard = n - k;
-    p.materials.soulEner = (p.materials.soulEner || 0) + k;
-    saveGame(); toast(`已兑换：碎片 -${k}　魂能 +${k}`);
-    logMsg(`🔁 魂器碎片 → 魂能 ×${k}`, 'loot');
-    openModal('smith', '铁匠 · 范在英', smithHtml());
+    gamePrompt({
+      title: '魂器碎片 → 魂能（1:1）',
+      sub: `持有 ${n} 个碎片，输入要兑换的数量`,
+      value: n, min: 1, max: n,
+      onOk: (v) => {
+        const k = Math.min(n, Math.max(1, v | 0));
+        if (!k || v <= 0) return;
+        p.materials.soulShard = n - k;
+        p.materials.soulEner = (p.materials.soulEner || 0) + k;
+        saveGame(); toast(`已兑换：碎片 -${k}　魂能 +${k}`);
+        logMsg(`🔁 魂器碎片 → 魂能 ×${k}`, 'loot');
+        openModal('smith', '铁匠 · 范在英', smithHtml());
+      }
+    });
   });
   body.querySelectorAll('[data-statue]').forEach(b => b.onclick = () => {
     const k = b.dataset.statue;

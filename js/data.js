@@ -1404,17 +1404,17 @@ DATA.WB_TIME = 60;
 /* 血量按「40s 打掉第三只」反推：DPS ≈ 攻击 40207 × 暴击期望 2.78 × 攻速 32.8 ≈ 367 万/秒
    boss3 护甲 10000 → 减伤 33.3% → 有效 DPS 244 万 → 98M 血量 ≈ 40 秒 */
 DATA.WORLD_BOSSES = [
-  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:200000000, atk:2500, armor:8000, cap:0, dps:0.06,
+  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:80000000, atk:2500, armor:8000, cap:0, dps:0.06,
     color:'#ff7a3c', desc:'烈焰缠身，血量最薄的一只' },
-  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:800000000, atk:3500, armor:20000, cap:0.03, dps:0.04,
+  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:200000000, atk:3500, armor:20000, cap:0.05, dps:0.04,
     color:'#b45cff', desc:'深渊之力，攻防全面强化' },
-  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:30000000000, atk:4500, armor:50000, cap:0.01, dps:0.025,
+  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:1000000000, atk:4500, armor:50000, cap:0.05, dps:0.025,
     color:'#ff3b8a', desc:'虚空尽头，最厚血最硬甲' }
 ];
 /* 世界 BOSS 本体现在走独立数值，不吃难度倍率 */
-DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:200000000, atk:2500, armor:8000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
-DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:800000000, atk:3500, armor:20000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
-DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:30000000000, atk:4500, armor:50000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
+DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:80000000, atk:2500, armor:8000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
+DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:200000000, atk:3500, armor:20000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
+DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:1000000000, atk:4500, armor:50000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
 
 /* 击杀奖励（每只每天只能领一次，成功当天不再可进） */
 DATA.WB_REWARD = [

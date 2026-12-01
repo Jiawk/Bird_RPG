@@ -95,8 +95,8 @@ function enterRoom(roomId) {
         w.monsters.push(makeMonster(room.mons, pos.x, pos.y, false, room.dailyLv, 'normal'));
       }
       const bp = randomSpawnPos(w, true);
-      const b = makeMonster('bossKel', bp.x, bp.y, true, room.dailyLv + 2, 'normal');
-      b.name = room.name + ' · 守卫';
+      const b = makeMonster(room.boss || 'bossKel', bp.x, bp.y, true, room.dailyLv + 2, 'normal');
+      b.name = (room.dailyCfg && room.dailyCfg.bossName) || (room.name + ' · 守卫');
       b.isDailyBoss = true;
       b.hp = Math.round(b.hp * 0.8); b.hpMax = b.hp;
       w.monsters.push(b);

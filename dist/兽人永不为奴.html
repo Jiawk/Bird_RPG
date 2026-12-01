@@ -3065,6 +3065,8 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .mi-copy{padding:2px 10px;border-radius:3px;cursor:pointer;font-size:11px;
   border:1px solid #8a6d3b;background:rgba(60,46,20,.9);color:#ffd98a}
 .mi-copy:hover{border-color:#ffd24a;box-shadow:0 0 8px rgba(255,210,74,.35)}
+.dock-gold{cursor:pointer}
+.dock-gold:hover #goldVal{color:#fff3c4}
 
 </style>
 <script id="orc-cfg" type="application/json">{}</script>
@@ -3086,7 +3088,7 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
     <!-- 顶部右：资源 -->
     <div class="topbar-right" id="hudDock">
       <div class="dock-resources">
-        <span title="金币"><i class="dock-coin" aria-hidden="true"></i><b id="goldVal">0</b></span>
+        <span class="dock-gold" id="dockGold"><i class="dock-coin" aria-hidden="true"></i><b id="goldVal">0</b></span>
         <span title="战力">战力 <b id="cpVal">0</b></span>
       </div>
       <button type="button" class="dock-trigger" aria-controls="dockActions" aria-expanded="false">功能 ▾</button>
@@ -4771,21 +4773,21 @@ DATA.WB_TIME = 90;
 /* 血量按「40s 打掉第三只」反推：DPS ≈ 攻击 40207 × 暴击期望 2.78 × 攻速 32.8 ≈ 367 万/秒
    boss3 护甲 10000 → 减伤 33.3% → 有效 DPS 244 万 → 98M 血量 ≈ 40 秒 */
 DATA.WORLD_BOSSES = [
-  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:80000000, atk:2500, armor:8000, cap:0, dps:0.06,
+  { key:'wb1', name:'熔火领主', boss:'bossWb1', hp:50000000, atk:2500, armor:8000, cap:0, dps:0.06,
     color:'#ff7a3c', desc:'烈焰缠身，血量最薄的一只' },
-  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:200000000, atk:3500, armor:20000, cap:0.05, dps:0.04,
+  { key:'wb2', name:'深渊君主', boss:'bossWb2', hp:100000000, atk:3500, armor:20000, cap:0.05, dps:0.04,
     color:'#b45cff', desc:'深渊之力，攻防全面强化' },
-  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:1000000000, atk:4500, armor:50000, cap:0.05, dps:0.025,
+  { key:'wb3', name:'虚空之影', boss:'bossWb3', hp:500000000, atk:4500, armor:50000, cap:0.05, dps:0.025,
     color:'#ff3b8a', desc:'虚空尽头，最厚血最硬甲' }
 ];
 /* 世界 BOSS 本体现在走独立数值，不吃难度倍率 */
-DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:80000000, atk:2500, armor:8000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
-DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:200000000, atk:3500, armor:20000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
-DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:1000000000, atk:4500, armor:50000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
+DATA.BOSSES.bossWb1 = { name:'熔火领主', title:'世界BOSS', hp:50000000, atk:2500, armor:8000, spd:1.05, r:46, exp:0, gold:[0,0], color:'#ff7a3c', worldBoss:true };
+DATA.BOSSES.bossWb2 = { name:'深渊君主', title:'世界BOSS', hp:100000000, atk:3500, armor:20000, spd:1.10, r:50, exp:0, gold:[0,0], color:'#b45cff', worldBoss:true };
+DATA.BOSSES.bossWb3 = { name:'虚空之影', title:'世界BOSS', hp:500000000, atk:4500, armor:50000, spd:1.15, r:54, exp:0, gold:[0,0], color:'#ff3b8a', worldBoss:true };
 
 /* 击杀奖励（每只每天只能领一次，成功当天不再可进） */
 DATA.WB_REWARD = [
-  { sourceCrystal:1, gold:500000000 },
+  { sourceCrystal:1, gold:100000 },
   { talentStone:2 },
   { petRein:1, soulEner:1 }
 ];
@@ -11373,6 +11375,18 @@ function updateHUD(dt) {
   if (typeof updatePetHud === 'function') updatePetHud();
   if (typeof updateActivityDot === 'function') updateActivityDot();
   if (typeof boardStartBadge === 'function') boardStartBadge();
+  // 金币：点击显示精确数值 + 单位说明
+  (function bindGoldOnce() {
+    if (window.__goldBound) return;
+    window.__goldBound = true;
+    const box = document.getElementById('dockGold');
+    if (!box) return;
+    const show = () => {
+      const g = Number(box.dataset.gold || 0);
+      toast(`金币 ${g.toLocaleString('en-US')}　·　1k=1,000　1M=1,000,000　1B=1,000,000,000`, 3800);
+    };
+    box.onclick = show;
+  })();
   // 留言板按钮 / 弹层
   (function bindBoardOnce() {
     if (window.__boardBound) return;
@@ -11440,7 +11454,13 @@ function updateHUD(dt) {
   $('pStats').innerHTML =
     `攻击 <b>${Math.round(p.stats.power)}</b>　攻速 <b>${p.stats.as.toFixed(2)}</b>　` +
     `暴击 <b>${(p.stats.crit*100).toFixed(0)}%</b>　护甲 <b>${Math.round(p.stats.armor)}</b>`;
-  $('goldVal').textContent = fmt(typeof ensureGold === 'function' ? ensureGold(p) : (Number(p.gold) || 0));
+  const _gold = typeof ensureGold === 'function' ? ensureGold(p) : (Number(p.gold) || 0);
+  $('goldVal').textContent = fmt(_gold);
+  const _goldBox = document.getElementById('dockGold');
+  if (_goldBox) {
+    _goldBox.dataset.gold = String(_gold);
+    _goldBox.title = `金币 ${_gold.toLocaleString('en-US')}\n1k = 1,000　1M = 1,000,000　1B = 1,000,000,000`;
+  }
   $('cpVal').textContent = fmt(combatPower(p));
 
   const gt = gearTier(p);
@@ -11723,14 +11743,14 @@ function toastRows(title, rows, ms) {
   }, ms || 4200);
 }
 
-function toast(msg) {
+function toast(msg, ms) {
   const t = $('toast');
   t.classList.remove('toast-list');
   t.textContent = msg;
   t.classList.remove('hidden');
   t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add('hidden'), 1700);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), ms || 1700);
 }
 
 /* ---------------- 弹窗（同键可关闭） ---------------- */

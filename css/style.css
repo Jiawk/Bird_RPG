@@ -3058,3 +3058,5 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .mi-copy{padding:2px 10px;border-radius:3px;cursor:pointer;font-size:11px;
   border:1px solid #8a6d3b;background:rgba(60,46,20,.9);color:#ffd98a}
 .mi-copy:hover{border-color:#ffd24a;box-shadow:0 0 8px rgba(255,210,74,.35)}
+.dock-gold{cursor:pointer}
+.dock-gold:hover #goldVal{color:#fff3c4}

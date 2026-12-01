@@ -445,6 +445,18 @@ function updateHUD(dt) {
   if (typeof updatePetHud === 'function') updatePetHud();
   if (typeof updateActivityDot === 'function') updateActivityDot();
   if (typeof boardStartBadge === 'function') boardStartBadge();
+  // 金币：点击显示精确数值 + 单位说明
+  (function bindGoldOnce() {
+    if (window.__goldBound) return;
+    window.__goldBound = true;
+    const box = document.getElementById('dockGold');
+    if (!box) return;
+    const show = () => {
+      const g = Number(box.dataset.gold || 0);
+      toast(`金币 ${g.toLocaleString('en-US')}　·　1k=1,000　1M=1,000,000　1B=1,000,000,000`, 3800);
+    };
+    box.onclick = show;
+  })();
   // 留言板按钮 / 弹层
   (function bindBoardOnce() {
     if (window.__boardBound) return;
@@ -512,7 +524,13 @@ function updateHUD(dt) {
   $('pStats').innerHTML =
     `攻击 <b>${Math.round(p.stats.power)}</b>　攻速 <b>${p.stats.as.toFixed(2)}</b>　` +
     `暴击 <b>${(p.stats.crit*100).toFixed(0)}%</b>　护甲 <b>${Math.round(p.stats.armor)}</b>`;
-  $('goldVal').textContent = fmt(typeof ensureGold === 'function' ? ensureGold(p) : (Number(p.gold) || 0));
+  const _gold = typeof ensureGold === 'function' ? ensureGold(p) : (Number(p.gold) || 0);
+  $('goldVal').textContent = fmt(_gold);
+  const _goldBox = document.getElementById('dockGold');
+  if (_goldBox) {
+    _goldBox.dataset.gold = String(_gold);
+    _goldBox.title = `金币 ${_gold.toLocaleString('en-US')}\n1k = 1,000　1M = 1,000,000　1B = 1,000,000,000`;
+  }
   $('cpVal').textContent = fmt(combatPower(p));
 
   const gt = gearTier(p);
@@ -795,14 +813,14 @@ function toastRows(title, rows, ms) {
   }, ms || 4200);
 }
 
-function toast(msg) {
+function toast(msg, ms) {
   const t = $('toast');
   t.classList.remove('toast-list');
   t.textContent = msg;
   t.classList.remove('hidden');
   t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add('hidden'), 1700);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), ms || 1700);
 }
 
 /* ---------------- 弹窗（同键可关闭） ---------------- */

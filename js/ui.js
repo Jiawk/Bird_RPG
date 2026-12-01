@@ -2182,6 +2182,9 @@ function teleportHtml() {
     <button class="tp-big" data-tel="daily">
       <b>📅 每日副本</b><span>装备强化 / 技能强化 / 装备合成 / 金币　今日剩余 ${leftAll} 次</span>
     </button>
+    <button class="tp-big holy" data-tel="holy">
+      <b>✨ 圣光大陆</b><span>60 ~ 120 级副本，每 10 级一档，共 6 个副本 × 3 难度</span>
+    </button>
   </div>`;
 }
 
@@ -5702,6 +5705,12 @@ function mountSound(key) {
   });
   body.querySelectorAll('[data-tel]').forEach(b => b.onclick = () => {
     if (b.dataset.tel === 'rooms') openTownMap();
+    else if (b.dataset.tel === 'holy') {
+      openModal('holy', '圣光大陆 · 传送位面',
+        '<div class="holy-txt">一道悬浮的光门，门后是另一个位面。</div>'
+        + '<div class="holy-sub">圣光大陆：60 ~ 120 级副本，每 10 级一档，共 6 个副本 × 3 难度。</div>'
+        + '<button class="holy-go" data-holy-go="1">穿过光门 →</button>');
+    }
     else openModal('daily', '每日副本 · 岳跃冲', dailyDungeonHtml());
   });
   body.querySelectorAll('[data-daily-enter]').forEach(b => b.onclick = () => {

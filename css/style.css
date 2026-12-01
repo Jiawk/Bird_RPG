@@ -3071,3 +3071,6 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .dd-reward{display:flex;flex-wrap:wrap;align-items:center;gap:2px 0;font-size:11px}
 .dd-reward .rw-chip{font-size:10.5px}
 .wb-skill{font-size:10.5px;color:#c8a2ff;margin-top:3px}
+.tp-big.holy{border-color:rgba(159,216,255,.55);
+  background:linear-gradient(180deg,rgba(26,44,64,.95),rgba(8,14,22,.98))}
+.tp-big.holy b{color:#9fd8ff}

@@ -88,6 +88,20 @@ CREATE TABLE IF NOT EXISTS leaderboard (
   updated_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS board_msgs (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    INTEGER NOT NULL,
+  username   TEXT NOT NULL,
+  text       TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_board_time ON board_msgs(created_at);
+CREATE TABLE IF NOT EXISTS board_votes (
+  msg_id  INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  kind    TEXT NOT NULL,
+  PRIMARY KEY (msg_id, user_id, kind)
+);
 CREATE TABLE IF NOT EXISTS saves (
   user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   payload    TEXT NOT NULL,
@@ -258,6 +272,62 @@ app.post('/api/logout', (req, res) => {
   } catch (e) { /* 忽略 */ }
   res.clearCookie(COOKIE_NAME, { path: '/' });
   res.json({ ok: true });
+});
+
+
+/* ---------- 玩家留言板（全体可见，保留 3 个月） ---------- */
+const BOARD_KEEP_MS = 90 * 86400000;
+function boardCleanup() {
+  try { db.prepare('DELETE FROM board_msgs WHERE created_at < ?').run(Date.now() - BOARD_KEEP_MS); } catch (e) {}
+}
+
+app.get('/api/board', apiLimiter, authRequired, (req, res) => {
+  boardCleanup();
+  const rows = db.prepare('SELECT id, user_id, username, text, created_at FROM board_msgs ORDER BY created_at DESC LIMIT 200').all();
+  const votes = db.prepare('SELECT msg_id, kind, COUNT(*) c FROM board_votes GROUP BY msg_id, kind').all();
+  const mine = db.prepare('SELECT msg_id, kind FROM board_votes WHERE user_id = ?').all(req.user.uid);
+  const up = {}, down = {}, my = {};
+  votes.forEach(v => { if (v.kind === 'up') up[v.msg_id] = v.c; else down[v.msg_id] = v.c; });
+  mine.forEach(v => { my[v.msg_id + ':' + v.kind] = 1; });
+  res.json({ ok: true, now: Date.now(), msgs: rows.reverse().map(r => ({
+    id: r.id, user: r.username, text: r.text, at: r.created_at, mine: r.user_id === req.user.uid,
+    up: up[r.id] || 0, down: down[r.id] || 0,
+    myUp: !!my[r.id + ':up'], myDown: !!my[r.id + ':down']
+  })) });
+});
+
+app.post('/api/board', apiLimiter, authRequired, (req, res) => {
+  const text = String((req.body && req.body.text) || '').trim();
+  if (!text) return res.json({ ok: false, msg: '内容不能为空' });
+  if (text.length > 200) return res.json({ ok: false, msg: '最多 200 字' });
+  const now = Date.now();
+  const last = db.prepare('SELECT created_at FROM board_msgs WHERE user_id = ? ORDER BY id DESC LIMIT 1').get(req.user.uid);
+  if (last && now - last.created_at < 3000) return res.json({ ok: false, msg: '发得太快了，歇 3 秒' });
+  const todayN = db.prepare('SELECT COUNT(*) c FROM board_msgs WHERE user_id = ? AND created_at > ?').get(req.user.uid, now - 86400000).c;
+  if (todayN >= 100) return res.json({ ok: false, msg: '今天留言太多了（上限 100 条）' });
+  db.prepare('INSERT INTO board_msgs (user_id, username, text, created_at) VALUES (?,?,?,?)')
+    .run(req.user.uid, req.user.name, text, now);
+  boardCleanup();
+  const msg = { user: req.user.name, text, at: now, mine: true, up: 0, down: 0, myUp: false, myDown: false };
+  res.json({ ok: true, msg });
+});
+
+app.post('/api/board/vote', apiLimiter, authRequired, (req, res) => {
+  const id = Number(req.body && req.body.id);
+  const kind = req.body && req.body.kind === 'down' ? 'down' : 'up';
+  if (!id) return res.json({ ok: false, msg: '参数错误' });
+  const msg = db.prepare('SELECT id FROM board_msgs WHERE id = ?').get(id);
+  if (!msg) return res.json({ ok: false, msg: '留言不存在' });
+  const has = db.prepare('SELECT 1 x FROM board_votes WHERE msg_id = ? AND user_id = ? AND kind = ?').get(id, req.user.uid, kind);
+  if (has) {
+    db.prepare('DELETE FROM board_votes WHERE msg_id = ? AND user_id = ? AND kind = ?').run(id, req.user.uid, kind);
+  } else {
+    // 同一条只能赞或踩其一：点另一个时先撤掉相反的
+    db.prepare('DELETE FROM board_votes WHERE msg_id = ? AND user_id = ? AND kind <> ?').run(id, req.user.uid, kind);
+    db.prepare('INSERT INTO board_votes (msg_id, user_id, kind) VALUES (?,?,?)').run(id, req.user.uid, kind);
+  }
+  const c = k => db.prepare('SELECT COUNT(*) c FROM board_votes WHERE msg_id = ? AND kind = ?').get(id, k).c;
+  res.json({ ok: true, up: c('up'), down: c('down'), on: !has });
 });
 
 app.get('/api/me', authRequired, (req, res) => {

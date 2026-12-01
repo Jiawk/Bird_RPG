@@ -23,7 +23,7 @@ const RING_IDX = {
 const MAT_IDX = { iron:27, mithril:28, scale:29, shard:30, stone:31, protect:32, skillT:33, breakT:34, bossToken:35,
   talentStone:37, sourceCrystal:38, petRein:44, soulEner:45, soulShard:46 };
 const TALENT_IDX = { soulPoison:39, recovery:40, execute:41, revive:42, quake:48 };
-const EQUIP_COUNT = 49;
+const EQUIP_COUNT = 50;
 const BOOK_IDX = 36;
 const POTION_IDX  = { hp:18, mp:19 };
 
@@ -444,6 +444,19 @@ function updateHUD(dt) {
   if (typeof updateMountHud === 'function') updateMountHud();
   if (typeof updatePetHud === 'function') updatePetHud();
   if (typeof updateActivityDot === 'function') updateActivityDot();
+  // 留言板按钮 / 弹层
+  (function bindBoardOnce() {
+    if (window.__boardBound) return;
+    window.__boardBound = true;
+    const closeBtn = document.getElementById('boardClose');
+    if (closeBtn) closeBtn.onclick = boardClose;
+    const sendBtn = document.getElementById('boardSend');
+    if (sendBtn) sendBtn.onclick = boardSend;
+    const inp = document.getElementById('boardInput');
+    if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') boardSend(); });
+    const mask = document.getElementById('boardModal');
+    if (mask) mask.addEventListener('click', e => { if (e.target === mask) boardClose(); });
+  })();
   // 世界BOSS 倒计时
   const _wt = document.getElementById('wbTimer');
   if (_wt) {
@@ -947,6 +960,7 @@ function handleCommand(act) {
     case 'codexEquip': toggleModal('codexEquip', '装备图鉴', codexEquipHtml); break;
     case 'soul': toggleModal('soul', '魂器', soulHtml); break;
     case 'activity': toggleModal('activity', '日常活跃', activityHtml); break;
+    case 'board': boardOpen(); break;
     case 'codexCollect': toggleModal('codexCollect', '收藏图鉴', codexCollectHtml); break;
     case 'debug': toggleModal('debug', '调试面板 · N', debugHtml); break;
     case 'tower': toggleModal('challenge', '挑战入口', challengeHtml); break;
@@ -3773,6 +3787,112 @@ function codexBonusState(p, room) {
 }
 
 
+
+
+/* ---------------- 玩家留言板（全局聊天） ---------------- */
+const BOARD_POLL = 8000;
+let boardTimer = null;
+let boardMsgs = [];
+
+function boardTime(at) {
+  const d = new Date(at);
+  const p2 = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+}
+function boardEsc(t) {
+  return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+}
+
+function boardRender() {
+  const box = document.getElementById('boardList');
+  if (!box) return;
+  if (!boardMsgs.length) { box.innerHTML = '<div class="bm-empty">还没有人留言，来抢个沙发吧</div>'; return; }
+  const me = (G.player && G.player.name) || '';
+  box.innerHTML = boardMsgs.map(m => `
+    <div class="bm-item${m.mine ? ' mine' : ''}">
+      <div class="bm-meta">
+        <span class="bm-user">${boardEsc(m.user)}</span>
+        <span class="bm-time">${boardTime(m.at)}</span>
+      </div>
+      <div class="bm-text">${boardEsc(m.text)}</div>
+      <div class="bm-acts">
+        <button class="bm-vote up${m.myUp ? ' on' : ''}" data-board-vote="up" data-board-id="${m.id}">👍 <b>${m.up || 0}</b></button>
+        <button class="bm-vote down${m.myDown ? ' on' : ''}" data-board-vote="down" data-board-id="${m.id}">✕ <b>${m.down || 0}</b></button>
+      </div>
+    </div>`).join('');
+  box.scrollTop = box.scrollHeight;
+  bindBoardVotes();
+}
+
+function bindBoardVotes() {
+  document.querySelectorAll('[data-board-vote]').forEach(b => b.onclick = async () => {
+    const id = +b.dataset.boardId, kind = b.dataset.boardVote;
+    try {
+      const r = await fetch('/api/board/vote', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, kind })
+      }).then(x => x.json());
+      if (!r.ok) { toast(r.msg || '操作失败'); return; }
+      const m = boardMsgs.find(x => x.id === id);
+      if (m) {
+        m.up = r.up; m.down = r.down;
+        m.myUp = kind === 'up' ? r.on : false;
+        m.myDown = kind === 'down' ? r.on : false;
+        if (r.on) {
+          if (kind === 'up') m.myDown = false; else m.myUp = false;
+        }
+        boardRender();
+      }
+    } catch (e) { toast('网络错误'); }
+  });
+}
+
+async function boardLoad(silent) {
+  try {
+    const r = await fetch('/api/board', { credentials: 'same-origin' }).then(x => x.json());
+    if (!r.ok) { if (!silent) toast(r.msg || '加载失败'); return; }
+    boardMsgs = r.msgs || [];
+    boardRender();
+  } catch (e) { if (!silent) toast('网络错误'); }
+}
+
+function boardOpen() {
+  const el = document.getElementById('boardModal');
+  if (!el) return;
+  el.classList.remove('hidden');
+  const dot = document.getElementById('boardDot');
+  if (dot) dot.classList.add('hidden');
+  boardLoad(true);
+  if (boardTimer) clearInterval(boardTimer);
+  boardTimer = setInterval(() => {
+    if (!document.getElementById('boardModal').classList.contains('hidden')) boardLoad(true);
+  }, BOARD_POLL);
+}
+function boardClose() {
+  const el = document.getElementById('boardModal');
+  if (el) el.classList.add('hidden');
+  if (boardTimer) { clearInterval(boardTimer); boardTimer = null; }
+}
+
+async function boardSend() {
+  const inp = document.getElementById('boardInput');
+  const text = (inp && inp.value || '').trim();
+  if (!text) { toast('内容不能为空'); return; }
+  const btn = document.getElementById('boardSend');
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/board', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    }).then(x => x.json());
+    if (!r.ok) { toast(r.msg || '发送失败'); return; }
+    inp.value = '';
+    await boardLoad(true);
+  } catch (e) { toast('网络错误'); }
+  finally { if (btn) btn.disabled = false; }
+}
 
 /* ---------------- 日常活跃 ---------------- */
 function activityHtml() {

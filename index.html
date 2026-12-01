@@ -35,8 +35,22 @@
         <button class="codex-btn" data-act="codexEquip">装备图鉴</button>
         <button class="codex-btn" data-act="codexCollect">收藏图鉴</button>
         <button class="codex-btn settings-btn" data-act="settings">设置</button>
+        <button class="codex-btn board-btn" data-act="board">留言板<i class="fn-dot hidden" id="boardDot">!</i></button>
         <button class="codex-btn act-btn" data-act="activity">日常活跃<i class="fn-dot hidden" id="activityDot">!</i></button>
         <button class="codex-btn soul-btn" data-act="soul">魂器</button>
+      </div>
+    </div>
+
+    <!-- 留言板 -->
+    <div id="boardModal" class="bm-mask hidden">
+      <div class="bm-panel">
+        <div class="bm-head"><span>玩家留言板</span><button class="bm-x" id="boardClose">×</button></div>
+        <div class="bm-tip">全体玩家可见 · 保留 3 个月 · 请文明发言</div>
+        <div class="bm-list" id="boardList"><div class="bm-empty">加载中…</div></div>
+        <div class="bm-foot">
+          <input id="boardInput" maxlength="200" placeholder="说点什么…（最多 200 字）">
+          <button id="boardSend">发送</button>
+        </div>
       </div>
     </div>
 

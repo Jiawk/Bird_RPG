@@ -466,16 +466,6 @@ function updateHUD(dt) {
     const sendBtn = document.getElementById('boardSend');
     if (sendBtn) sendBtn.onclick = boardSend;
     const inp = document.getElementById('boardInput');
-    const minus = document.getElementById('gpMinus');
-  const plus = document.getElementById('gpPlus');
-  const bump = d => {
-    const v = (parseInt(inp.value, 10) || 0) + d;
-    const mn = parseInt(inp.min, 10) || 1;
-    const mx = inp.max ? parseInt(inp.max, 10) : Infinity;
-    inp.value = String(Math.min(mx, Math.max(mn, v)));
-  };
-  if (minus) minus.onclick = () => bump(-1);
-  if (plus) plus.onclick = () => bump(1);
   if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') boardSend(); });
     const mute = document.getElementById('boardMute');
     if (mute) {
@@ -3152,6 +3142,19 @@ function gamePromptClose() {
   };
   if (no) no.onclick = gamePromptClose;
   if (mask) mask.onclick = e => { if (e.target === mask) gamePromptClose(); };
+  // −1 / +1 大按钮
+  const minusBtn = document.getElementById('gpMinus');
+  const plusBtn = document.getElementById('gpPlus');
+  const bump = d => {
+    const el = document.getElementById('gpInput');
+    if (!el) return;
+    const cur = parseInt(el.value, 10) || 0;
+    const mn = parseInt(el.min, 10) || 1;
+    const mx = el.max ? parseInt(el.max, 10) : Infinity;
+    el.value = String(Math.min(mx, Math.max(mn, cur + d)));
+  };
+  if (minusBtn) minusBtn.onclick = () => bump(-1);
+  if (plusBtn) plusBtn.onclick = () => bump(1);
   if (inp) inp.addEventListener('keydown', e => {
     if (e.key === 'Enter') ok.click();
     if (e.key === 'Escape') gamePromptClose();

@@ -3529,6 +3529,13 @@ function warnHtml(room, diff) {
 /* ---------------- 装备图鉴 ---------------- */
 function codexEquipHtml() {
   const p = G.player;
+  const tab = G._codexTab === 'ring' ? 'ring' : 'set';
+  const tabBar = `<div class="cx-tabs">
+    <button class="cx-tab${tab === 'set' ? ' on' : ''}" data-codex-tab="set">装备收集</button>
+    <button class="cx-tab${tab === 'ring' ? ' on' : ''}" data-codex-tab="ring">特戒 · 首杀领取</button>
+  </div>`;
+  if (tab === 'ring') return tabBar + codexRingHtml(p);
+
   const rooms = DATA.ROOMS.filter(r => !r.daily && r.id <= 12);
   const total = rooms.reduce((n, r) => n + (codexBonusState(p, r).lv || 0), 0);
   const done = rooms.reduce((n, r) => n + (codexBonusState(p, r).lv ? 1 : 0), 0);
@@ -3536,7 +3543,7 @@ function codexEquipHtml() {
   const allNeed = rooms.length * DATA.CODEX_SLOTS.length;
 
   const sel = (G._codexRoom !== undefined && G._codexRoom !== null) ? +G._codexRoom : (rooms[0] && rooms[0].id);
-  let html = `<div class="cx-top">
+  let html = tabBar + `<div class="cx-top">
     <div class="cx-title">按地图收集 · 集齐即可升级</div>
     <div class="cx-sum">已激活 <b>${done}</b>/${rooms.length} 本　部位收集 <b>${allLv}</b>/${allNeed}</div>
   </div>
@@ -3600,6 +3607,55 @@ function codexEquipHtml() {
   </div>
   <div class="cxd-tip">全套图鉴当前加成：生命 +${(cxB.hpPct * 100).toFixed(1)}%　护甲 +${(cxB.armorPct * 100).toFixed(1)}%　攻击 +${(cxB.atkPct * 100).toFixed(1)}%　三维 +${(cxB.allPct * 100).toFixed(1)}%</div>
   </div></div>`;
+  return html;
+}
+
+
+/* 特戒 · 首杀领取 */
+function codexRingHtml(p) {
+  const total = Object.keys(DATA.BOSS_RINGS).length;
+  let claimedN = 0;
+  Object.keys(DATA.BOSS_RINGS).forEach(k => { if (ringClaimed(p, k)) claimedN++; });
+  let html = `<div class="cx-top">
+    <div class="cx-title">首杀 BOSS 领特戒</div>
+    <div class="cx-sum">已领取 <b>${claimedN}</b>/${total}</div>
+  </div>
+  <div class="cxd-sub" style="margin-bottom:10px">
+    每张地图的 BOSS <b>首次击杀</b>后可在这里领取对应特戒，进背包后自己穿戴。
+    特戒 2 枚同款同星可合成升星（最高 5 星）。
+  </div>
+  <div class="cx-rings">`;
+  Object.keys(DATA.BOSS_RINGS).forEach(bk => {
+    const def = DATA.BOSS_RINGS[bk];
+    const slotDef = (DATA.RING_SLOTS || []).find(x => x.ring === def.ring) || {};
+    const base = DATA.SPECIAL_RINGS[def.ring] || {};
+    const ring = {
+      name: slotDef.name || base.name || def.name,
+      color: slotDef.color || base.color || '#ff3b3b',
+      desc: slotDef.desc || ''
+    };
+    const room = DATA.ROOMS.find(r => r.boss === bk);
+    const killed = !!(p.firstKills && p.firstKills[bk]);
+    const claimed = ringClaimed(p, bk);
+    const owned = claimed ||
+      (p.bag || []).some(x => x.ringKey === def.ring) ||
+      Object.keys(p.equip || {}).some(sl => p.equip[sl] && p.equip[sl].ringKey === def.ring);
+    let btn;
+    if (claimed) btn = `<button class="cx-ring-btn done" disabled>已领取</button>`;
+    else if (killed) btn = `<button class="cx-ring-btn go" data-claim-ring="${bk}">领取</button>`;
+    else btn = `<button class="cx-ring-btn off" disabled>未首杀</button>`;
+    html += `<div class="cx-ring-card${claimed ? ' done' : ''}${killed && !claimed ? ' ready' : ''}"
+        style="border-color:${ring.color}${killed ? 'aa' : '44'}">
+      <div class="cx-ring-ic">${iconTag('ring_' + def.ring, 34)}</div>
+      <div class="cx-ring-main">
+        <div class="cx-ring-nm" style="color:${ring.color}">${ring.name}</div>
+        <div class="cx-ring-desc">${ring.desc}</div>
+        <div class="cx-ring-src">${room ? room.name : '—'} · ${(DATA.BOSSES[bk] || {}).name || bk}</div>
+      </div>
+      <div class="cx-ring-act">${btn}</div>
+    </div>`;
+  });
+  html += `</div>`;
   return html;
 }
 
@@ -5448,6 +5504,10 @@ function mountSound(key) {
     toast(`${sd.name} 进阶到 Lv.${r.lv}`);
     saveGame();
     openModal('soul', '魂器', soulHtml());
+  });
+  body.querySelectorAll('[data-codex-tab]').forEach(b => b.onclick = () => {
+    G._codexTab = b.dataset.codexTab;
+    openModal('codexEquip', '装备图鉴', codexEquipHtml());
   });
   body.querySelectorAll('[data-codex-room]').forEach(b => b.onclick = () => {
     G._codexRoom = +b.dataset.codexRoom;

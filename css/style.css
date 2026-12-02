@@ -3113,3 +3113,6 @@ html,body{height:100%;overflow:hidden;background:var(--ink);color:var(--bone);
 .tb-before{color:#8f8570}
 .tb-arrow{color:#ffd24a;margin:0 5px}
 .tb-after{color:#8fd48a}
+.lot-btn.hundred{border-color:#ff5a8a;color:#ffd0e0;
+  background:linear-gradient(180deg,rgba(90,24,48,.95),rgba(26,8,16,.98))}
+.lot-btn.hundred:hover{border-color:#ff8ab0;box-shadow:0 0 14px rgba(255,90,138,.45)}

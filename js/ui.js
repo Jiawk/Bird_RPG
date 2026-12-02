@@ -2460,6 +2460,7 @@ function exchangeHtml() {
   const L = DATA.LOTTERY;
   const tok = p.materials.bossToken || 0;
   const can1 = tok >= L.cost1, can10 = tok >= L.cost10;
+  const can100 = tok >= (L.cost100 || L.cost10 * 10);
   const n = L.prizes.length;
   const seg = 360 / n;
 
@@ -2511,6 +2512,8 @@ function exchangeHtml() {
         单抽<br><small>${L.cost1} 凭证</small></button>
       <button class="lot-btn ten" data-lot-draw="10" ${can10 ? '' : 'disabled'}>
         十连抽<br><small>${L.cost10} 凭证</small></button>
+      <button class="lot-btn hundred" data-lot-draw="100" ${can100 ? '' : 'disabled'}>
+        百连抽<br><small>${L.cost100} 凭证</small></button>
     </div>
     <div class="lot-result" id="lotResult">
       <div class="lr-hint">凭证来自击杀 BOSS，每个 BOSS 掉 1 个</div>
@@ -2522,7 +2525,7 @@ function exchangeHtml() {
 function doLottery(times) {
   const p = G.player;
   const L = DATA.LOTTERY;
-  const cost = times === 10 ? L.cost10 : L.cost1;
+  const cost = times >= 100 ? (L.cost100 || L.cost10 * 10) : (times === 10 ? L.cost10 : L.cost1);
   if ((p.materials.bossToken || 0) < cost) {
     toast(`BOSS击杀凭证不足（需 ${cost}，现有 ${p.materials.bossToken || 0}）`);
     return null;
@@ -5533,7 +5536,19 @@ function bindModal() {
       const best = got.find(g => g.name.indexOf('圣物') >= 0);
       if (best) bigAnnounce('🎉 抽中圣物：' + best.name, '#ffd24a');
       if (typeof Sfx !== 'undefined') Sfx.play('success');   // 转盘出货
-      if (got.length > 1) {
+      if (got.length >= 100) {
+        // 百连：按奖品合并计数，只展示汇总
+        const agg = {};
+        got.forEach(g => { agg[g.name] = agg[g.name] || { n: 0, color: g.color, ok: g.ok }; agg[g.name].n++; });
+        const rows = Object.keys(agg).map(nm => ({ text: `${agg[nm].ok ? '🎁' : '⚠'} ${nm} ×${agg[nm].n}`, color: agg[nm].color,
+          big: nm.indexOf('圣物') >= 0 || nm.indexOf('×100') >= 0 }));
+        toastRows(`百连抽汇总（共 ${got.length} 项）`, rows, 6000);
+        if (box) {
+          box.innerHTML = `<div class="lr-title">百连抽汇总（${got.length} 项）</div>` +
+            rows.map(r => `<div class="lr-row ${r.big ? 'big' : ''}" style="color:${r.color}">${r.text}</div>`).join('');
+          box.classList.add('got');
+        }
+      } else if (got.length > 1) {
         // 十连：竖排逐行展示
         toastRows(`本次获得 ${got.length} 项`, got.map(g => ({
           text: (g.ok ? '🎁 ' : '⚠ ') + g.name,
@@ -5548,7 +5563,9 @@ function bindModal() {
       if (tokEl) tokEl.textContent = fmt(G.player.materials.bossToken || 0);
       const tok = G.player.materials.bossToken || 0;
       body.querySelectorAll('[data-lot-draw]').forEach(x => {
-        x.disabled = tok < (+x.dataset.lotDraw === 10 ? L.cost10 : L.cost1);
+        const need = +x.dataset.lotDraw >= 100 ? (L.cost100 || L.cost10 * 10)
+                   : (+x.dataset.lotDraw === 10 ? L.cost10 : L.cost1);
+        x.disabled = tok < need;
       });
       saveGame();
     };

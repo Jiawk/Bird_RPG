@@ -567,6 +567,7 @@ DATA.MAIL = {
 DATA.LOTTERY = {
   cost1: 10,        // 单抽消耗 BOSS 击杀凭证
   cost10: 100,      // 十连消耗
+  cost100: 1000,    // 百连消耗
   prizes: [
     { id:'relic', short:'圣物', icon:'🏆',  name:'圣物套装·随机一件', prob:0.010235, color:'#ffd24a', kind:'relic',
       desc:'本职业 7 件套中随机 1 件' },

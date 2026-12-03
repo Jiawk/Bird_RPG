@@ -6205,8 +6205,17 @@ function mountSound(key) {
   });
   body.querySelectorAll('[data-gold-skill]').forEach(b => b.onclick = () => {
     const key = b.dataset.goldSkill;
+    // 快照：只允许被点的这个技能变化，其它技能若被动过就回滚（防串级）
+    const snap = Object.assign({}, G.player.skills);
     const r = upgradeSkillGold(G.player, key);
     if (!r.ok) { toast(r.msg); return; }
+    Object.keys(G.player.skills).forEach(k => {
+      if (k !== key && G.player.skills[k] !== snap[k]) {
+        G.player.skills[k] = snap[k];
+        logMsg(`⚠ 检测到异常升级已回滚：${DATA.SKILLS[k] ? DATA.SKILLS[k].name : k}`, 'bad');
+      }
+    });
+    if (G.player.skills[key] > (snap[key] || 1) + 1) G.player.skills[key] = (snap[key] || 1) + 1;
     if (typeof Sfx !== 'undefined') Sfx.play('lvlup');
     toast(`${DATA.SKILLS[key].name} 升级到 Lv.${r.lv}（花费 ${fmt(r.cost)} 金）`);
     logMsg(`💰 金币升级 ${DATA.SKILLS[key].name} → Lv.${r.lv}`, 'level');
